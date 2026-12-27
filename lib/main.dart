@@ -94,7 +94,7 @@ class _HabbaAppState extends State<HabbaApp> {
       CustomersScreen(store: store),
       OrdersScreen(store: store),
       InventoryScreen(store: store),
-      ReportsScreen(store: store),
+      ReportsScreen(store: store, onNavigate: (i) => setState(() => _index = i)),
       SettingsScreen(store: store),
     ];
     final navIndex = _navPages.indexOf(_index);

@@ -62,4 +62,17 @@ void main() {
       matchesGoldenFile('goldens/real-calculator.png'),
     );
   });
+
+  testWidgets('Reports screen — real render (f8 mockup)', (tester) async {
+    await _pumpHome(tester);
+    // Bottom nav: التقارير (آخر تبويب) — بطاقة الخدمة قد تكون خارج الشاشة.
+    await tester.tap(find.text('التقارير').last);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await expectLater(
+      find.byType(HabbaApp),
+      matchesGoldenFile('goldens/real-reports.png'),
+    );
+  });
 }
