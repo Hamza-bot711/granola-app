@@ -54,8 +54,12 @@ void main() {
     final pkg = defaultPackages().firstWhere((p) => p.id == 'round');
     expect(packCost(c.pricePerGram, pkg), closeTo(2138, 2));
     expect(
-        netProfitPerPack(
-            pricePerGram: c.pricePerGram, pkg: pkg, settings: Settings()),
-        greaterThan(2000));
+      netProfitPerPack(
+        pricePerGram: c.pricePerGram,
+        pkg: pkg,
+        settings: Settings(),
+      ),
+      greaterThan(2000),
+    );
   });
 }

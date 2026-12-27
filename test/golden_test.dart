@@ -1,9 +1,12 @@
 // Temporary golden screenshots of the real Habba UI (not mockups).
 // Renders the actual app with flutter_tester and captures goldens.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:granola_app/main.dart';
 
@@ -25,6 +28,11 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     GoogleFonts.config.allowRuntimeFetching = false;
+    // Hive needs a path before the app state opens its box; without it
+    // Hive reports an uncaught zone error in tests. Empty temp dir =
+    // first-run defaults, exactly like a fresh install.
+    final dir = await Directory.systemTemp.createTemp('habba_golden');
+    Hive.init(dir.path);
     final loader = FontLoader('Cairo');
     loader.addFont(rootBundle.load('assets/fonts/Cairo-Bold.ttf'));
     await loader.load();
