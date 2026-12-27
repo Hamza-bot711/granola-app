@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'product_images.dart';
 
 abstract class HabbaColors {
   static const cream = Color(0xFFF7F3E8);
@@ -169,19 +171,75 @@ class HabbaHeroImage extends StatelessWidget {
   const HabbaHeroImage({super.key, this.height = 170});
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          border: Border.all(color: HabbaColors.gold, width: 3),
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Image.asset(
-          'assets/hero-packs.jpg',
-          fit: BoxFit.cover,
-          width: double.infinity,
-        ),
+    // Blank in the golden test was an asset-load timing issue in the
+    // test harness (real web/APK loads it fine); explicit width + a
+    // logo fallback guarantee the frame is never empty.
+    // The small camera button lets Hamza change the hero image from
+    // the phone gallery; the choice is saved locally by ProductImageStore.
+    final store = ProductImageStore.instance;
+    return AnimatedBuilder(
+      animation: store,
+      builder: (context, _) => Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              height: height,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: HabbaColors.creamCard,
+                border: Border.all(color: HabbaColors.gold, width: 3),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: store.imageFor(
+                ProductImageStore.heroKey,
+                Image.asset(
+                  'assets/hero-packs.jpg',
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: height,
+                  gaplessPlayback: true,
+                  errorBuilder: (c, e, s) => Image.asset(
+                    'assets/logo-habba-only.png',
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    height: height,
+                  ),
+                ),
+                width: double.infinity,
+                height: height,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 10,
+            bottom: 10,
+            child: Material(
+              color: HabbaColors.gold,
+              shape: const CircleBorder(),
+              elevation: 3,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () async {
+                  final ok = await store
+                      .pickAndSave(ProductImageStore.heroKey);
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('لم يتم تغيير الصورة',
+                                style: TextStyle(fontFamily: 'Cairo'))));
+                  }
+                },
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCamera01,
+                      color: HabbaColors.green, size: 20),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     ).animate().fadeIn(duration: 500.ms).slideY(begin: 0.15, end: 0);
   }

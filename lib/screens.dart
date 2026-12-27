@@ -5,12 +5,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:getwidget/getwidget.dart';
 import 'package:lottie/lottie.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'calculator.dart';
 import 'models.dart';
+import 'product_images.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -48,106 +48,120 @@ Widget infoRow(String label, String value) => Padding(
     );
 
 // ---------- الرئيسية ----------
+// مختصرة عمداً: شعار + صورة + 4 أرقام + زر واحد. لا نصوص تفسيرية هنا.
 class HomeScreen extends StatelessWidget {
   final AppStore store;
-  final VoidCallback onNavigate;
+  final ValueChanged<int> onNavigate;
   const HomeScreen({super.key, required this.store, required this.onNavigate});
   @override
   Widget build(BuildContext context) {
     final rems = store.reminders();
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       children: [
-        // شعار حَبّة + الوسم
         Center(
-          child: Column(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Image.asset('assets/logo-habba-only.png',
-                    height: 120, fit: BoxFit.contain),
-              ),
-              const Text('حَبّة — سناك صحي خالٍ من المضافات',
-                  style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: HabbaColors.green)),
-            ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.asset('assets/logo-habba-only.png',
+                height: 84, width: 220, fit: BoxFit.contain,
+                errorBuilder: (c, e, s) => const Text('حَبّة',
+                    style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 32,
+                        fontWeight: FontWeight.w900,
+                        color: HabbaColors.green))),
           ),
-        ).animate().fadeIn(duration: 400.ms).scale(begin: const Offset(0.92, 0.92)),
-        const SizedBox(height: 12),
+        ).animate().fadeIn(duration: 400.ms),
+        const SizedBox(height: 4),
+        const Text('سناك صحي خالٍ من المضافات',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                color: HabbaColors.green)),
+        const SizedBox(height: 10),
         const HabbaHeroImage(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         HabbaCard(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('ملخص اليوم',
-                  style: TextStyle(
-                      fontFamily: 'Cairo',
-                      color: HabbaColors.green,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              Text('المبيعات: ${fmtInt(store.totalSales)} ريال',
-                  style: const TextStyle(
-                      fontFamily: 'Cairo', fontWeight: FontWeight.w800)),
-              Text('المدفوع: ${fmtInt(store.totalPaid)} ريال',
-                  style: const TextStyle(
-                      fontFamily: 'Cairo', fontWeight: FontWeight.w800)),
-              Text('الباقي على العملاء: ${fmtInt(store.totalRemaining)} ريال',
-                  style: const TextStyle(
-                      fontFamily: 'Cairo', fontWeight: FontWeight.w800)),
-              Text('الربح الصافي التقديري: ${fmtInt(store.totalProfit)} ريال',
-                  style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      color: HabbaColors.gold,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900)),
-              Text('الطلبات: ${store.orders.length} — العملاء: ${store.customers.length}',
-                  style: const TextStyle(
-                      fontFamily: 'Cairo', fontWeight: FontWeight.w800)),
+              infoRow('المبيعات', '${fmtInt(store.totalSales)} ريال'),
+              infoRow('المدفوع', '${fmtInt(store.totalPaid)} ريال'),
+              infoRow('الباقي', '${fmtInt(store.totalRemaining)} ريال'),
+              infoRow('الربح الصافي', '${fmtInt(store.totalProfit)} ريال'),
             ],
           ),
         ).stagger(0),
-        const SizedBox(height: 12),
-        GFButton(
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('عرض حَبّة: 4 نكهات + 4 كوكيز بـ 7,000 ريال',
-                    style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900))));
-          },
-          text: 'اطلب الآن — عرض 4 نكهات + 4 كوكيز بـ 7,000 ريال',
-          icon: const HugeIcon(icon: HugeIcons.strokeRoundedShoppingBag01, color: HabbaColors.green),
-          color: HabbaColors.gold,
-          textColor: HabbaColors.green,
-          shape: GFButtonShape.pills,
-          size: GFSize.LARGE,
-          fullWidthButton: true,
+        const SizedBox(height: 10),
+        const Text('4 نكهات + 4 كوكيز — 7,000 ريال',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: HabbaColors.green)),
+        const SizedBox(height: 6),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => onNavigate(5),
+            icon: const HugeIcon(
+                icon: HugeIcons.strokeRoundedShoppingBag01,
+                color: HabbaColors.green, size: 22),
+            label: const Text('اطلب الآن',
+                style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18)),
+          ),
         ).pulseCta(),
-        sectionTitle('تذكير وإشعارات'),
-        if (rems.isEmpty)
-          const Text('لا توجد تذكيرات حالياً.',
-              style: TextStyle(
-                  fontFamily: 'Cairo', fontWeight: FontWeight.w800))
-        else
-          ...rems.asMap().entries.map((e) => HabbaWhiteCard(
-              child: ListTile(
-                  leading: const HugeIcon(icon: HugeIcons.strokeRoundedBellRing,
-                      color: HabbaColors.gold, size: 28),
-                  title: Text(e.value,
-                      style: const TextStyle(
-                          fontFamily: 'Cairo',
-                          fontWeight: FontWeight.w800)))).stagger(e.key)),
-        const SizedBox(height: 8),
-        const Text(
-            'ملاحظة: الإشعارات على الجوال تعمل داخل التطبيق (تذكير). '
-            'إشعارات Appwrite الفورية تُفعَّل بعد ربط بيانات Appwrite الحقيقية.',
-            style: TextStyle(color: Colors.grey)),
+        if (rems.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ...rems.asMap().entries.map((e) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: HabbaWhiteCard(
+                    child: ListTile(
+                        dense: true,
+                        leading: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedBellRing,
+                            color: HabbaColors.gold, size: 26),
+                        title: Text(e.value,
+                            style: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontWeight: FontWeight.w800)))),
+              ).stagger(e.key)),
+        ],
+        // الوصول للأقسام غير الموجودة في الشريط السفلي:
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            _moreChip(context, 'العبوات', 3),
+            _moreChip(context, 'العملاء', 4),
+            _moreChip(context, 'المخزون', 6),
+            _moreChip(context, 'الإعدادات', 8),
+          ],
+        ),
       ],
     );
   }
+
+  Widget _moreChip(BuildContext context, String label, int pageIndex) =>
+      OutlinedButton(
+        onPressed: () => onNavigate(pageIndex),
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: HabbaColors.gold),
+          foregroundColor: HabbaColors.green,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        ),
+        child: Text(label,
+            style: const TextStyle(
+                fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+      );
 }
 
 // ---------- الحاسبة ----------
@@ -299,23 +313,66 @@ class _RecipesScreenState extends State<RecipesScreen> {
           final r = e.value;
           final calc = calculateBatch(
               recipe: r, oatsGrams: 50, prices: widget.store.currentPrices);
-          return HabbaWhiteCard(
-            child: ListTile(
-              leading: const HugeIcon(icon: HugeIcons.strokeRoundedCookingPot,
-                  color: HabbaColors.gold, size: 30),
-              title: Text(r.name,
-                  style: const TextStyle(
-                      fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
-              subtitle: Text(r.isPlaceholder
-                  ? 'قيد التحديد — الكمية والسعر لم يحددا بعد'
-                  : 'سعر الجرام: ${fmt(calc.pricePerGram)} ريال — الوزن: ${fmt(calc.finalWeight, 0)}غ',
-                  style: const TextStyle(
-                      fontFamily: 'Cairo', fontWeight: FontWeight.w800)),
-              trailing: Text('${fmtInt(calc.totalCost)} ريال',
-                  style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      fontWeight: FontWeight.w900,
-                      color: HabbaColors.green)),
+          final imgKey = ProductImageStore.recipeKey(r.id);
+          final imgStore = ProductImageStore.instance;
+          return AnimatedBuilder(
+            animation: imgStore,
+            builder: (context, _) => HabbaWhiteCard(
+              child: ListTile(
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: imgStore.imageFor(
+                      imgKey,
+                      Container(
+                        color: HabbaColors.cream,
+                        alignment: Alignment.center,
+                        child: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCookingPot,
+                            color: HabbaColors.gold, size: 30),
+                      ),
+                      width: 52,
+                      height: 52,
+                    ),
+                  ),
+                ),
+                title: Text(r.name,
+                    style: const TextStyle(
+                        fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+                subtitle: Text(r.isPlaceholder
+                    ? 'قيد التحديد — الكمية والسعر لم يحددا بعد'
+                    : 'سعر الجرام: ${fmt(calc.pricePerGram)} ريال — الوزن: ${fmt(calc.finalWeight, 0)}غ',
+                    style: const TextStyle(
+                        fontFamily: 'Cairo', fontWeight: FontWeight.w800)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'تغيير صورة المنتج',
+                      onPressed: () async {
+                        final ok = await imgStore.pickAndSave(imgKey);
+                        if (!ok && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('لم يتم تغيير الصورة',
+                                      style: TextStyle(
+                                          fontFamily: 'Cairo'))));
+                        }
+                      },
+                      icon: const HugeIcon(
+                          icon: HugeIcons.strokeRoundedCamera01,
+                          color: HabbaColors.gold, size: 24),
+                    ),
+                    Text('${fmtInt(calc.totalCost)} ريال',
+                        style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontWeight: FontWeight.w900,
+                            color: HabbaColors.green)),
+                  ],
+                ),
+              ),
             ),
           ).stagger(e.key);
         }),

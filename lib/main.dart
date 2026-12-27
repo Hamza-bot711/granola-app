@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'product_images.dart';
 import 'screens.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -18,6 +19,10 @@ Future<void> main() async {
   // الخط مضمّن كأصل في التطبيق — لا تحميل من الإنترنت عند التشغيل.
   GoogleFonts.config.allowRuntimeFetching = false;
   await LiquidGlassWidgets.initialize();
+  // Load any product images Hamza saved earlier (offline, local).
+  try {
+    await ProductImageStore.instance.load();
+  } catch (_) {}
   runApp(const HabbaApp());
 }
 
@@ -43,10 +48,15 @@ class _HabbaAppState extends State<HabbaApp> {
     'الإعدادات',
   ];
 
+  // Bottom nav has 5 items only; page indices they map to:
+  // الرئيسية 0، الحاسبة 1، الوصفات 2، الطلبات 5، التقارير 7.
+  static const _navPages = [0, 1, 2, 5, 7];
+
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(store: store, onNavigate: () {}),
+      HomeScreen(
+          store: store, onNavigate: (i) => setState(() => _index = i)),
       CalculatorScreen(store: store),
       RecipesScreen(store: store),
       PackagesScreen(store: store),
@@ -56,6 +66,7 @@ class _HabbaAppState extends State<HabbaApp> {
       ReportsScreen(store: store),
       SettingsScreen(store: store),
     ];
+    final navIndex = _navPages.indexOf(_index);
     return MaterialApp(
       title: 'حَبّة',
       debugShowCheckedModeBanner: false,
@@ -101,11 +112,10 @@ class _HabbaAppState extends State<HabbaApp> {
             ),
           ),
           bottomNavigationBar: BottomNavigationBar(
-            currentIndex: _index,
-            onTap: (i) => setState(() => _index = i),
-            // في RTL يظهر أول عنصر على اليمين تلقائياً:
-            // الرئيسية يميناً، ثم الحاسبة، الوصفات، العبوات، العملاء،
-            // الطلبات، المخزون، التقارير، الإعدادات يساراً.
+            currentIndex: navIndex < 0 ? 0 : navIndex,
+            onTap: (i) => setState(() => _index = _navPages[i]),
+            // 5 عناصر فقط، في RTL يظهر أول عنصر على اليمين تلقائياً:
+            // الرئيسية يميناً، ثم الحاسبة، الوصفات، الطلبات، التقارير يساراً.
             items: const [
               BottomNavigationBarItem(
                   icon: HugeIcon(icon: HugeIcons.strokeRoundedHome01), label: 'الرئيسية'),
@@ -116,19 +126,10 @@ class _HabbaAppState extends State<HabbaApp> {
                   icon: HugeIcon(icon: HugeIcons.strokeRoundedCookingPot),
                   label: 'الوصفات'),
               BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedPackage01), label: 'العبوات'),
-              BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedUserMultiple), label: 'العملاء'),
-              BottomNavigationBarItem(
                   icon: HugeIcon(icon: HugeIcons.strokeRoundedReceipt), label: 'الطلبات'),
-              BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedWarehouse),
-                  label: 'المخزون'),
               BottomNavigationBarItem(
                   icon: HugeIcon(icon: HugeIcons.strokeRoundedBarChart),
                   label: 'التقارير'),
-              BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedSettings01), label: 'الإعدادات'),
             ],
           ),
         ),

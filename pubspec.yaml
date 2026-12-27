@@ -44,6 +44,8 @@ dependencies:
   hugeicons: ^4.5.0
   getwidget: ^7.0.0
   liquid_glass_widgets: ^1.33.0
+  image_picker: ^1.2.4
+  path_provider: ^2.1.7
   # حزم pdf / Appwrite / الإشعارات الفورية
   # تُضاف في المرحلة التالية عند ربط Appwrite الحقيقي.
 
@@ -76,8 +78,17 @@ flutter:
     - assets/lottie/success.json
 
   fonts:
+    # The bundled file is Cairo's variable font (all weights in one file);
+    # declare it at every weight the theme/google_fonts requests so
+    # google_fonts finds Cairo-Regular/Bold in the asset manifest.
     - family: Cairo
       fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 800
         - asset: assets/fonts/Cairo-Bold.ttf
           weight: 900
     - family: Tajawal
