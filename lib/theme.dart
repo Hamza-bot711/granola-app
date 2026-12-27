@@ -131,7 +131,7 @@ class HabbaCard extends StatelessWidget {
       {super.key, required this.child, this.padding = const EdgeInsets.all(16)});
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
+    return GlassContainer.card(
       padding: padding,
       child: child,
     );

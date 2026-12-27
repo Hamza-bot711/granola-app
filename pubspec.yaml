@@ -43,7 +43,7 @@ dependencies:
   flutter_svg: ^2.2.1
   hugeicons: ^4.5.0
   getwidget: ^7.0.0
-  liquid_glass_widgets: ^0.2.0
+  liquid_glass_widgets: ^1.33.0
   # حزم pdf / Appwrite / الإشعارات الفورية
   # تُضاف في المرحلة التالية عند ربط Appwrite الحقيقي.
 
