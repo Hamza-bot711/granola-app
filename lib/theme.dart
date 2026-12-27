@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import 'models.dart';
 import 'product_images.dart';
 
 abstract class HabbaColors {
@@ -19,6 +21,28 @@ abstract class HabbaColors {
   static const ink = Color(0xFF2F4A1E);
   static const muted = Color(0xFF6B7A5A);
   static const border = Color(0xFFE8DFC8);
+}
+
+/// توكنز ألوان الحالات الدلالية للطلبات:
+/// جديد = ذهبي، جاهز = أخضر، تم التوصيل = باهت، متأخر = أحمر.
+abstract class HabbaStatusTokens {
+  static const newOrder = HabbaColors.gold;
+  static const ready = HabbaColors.green;
+  static const delivered = HabbaColors.muted; // باهت
+  static const late = Color(0xFFB3261E); // أحمر
+
+  /// لون الحالة لعرضه — المتأخر يسبق كل شيء (لم يوصل + مرّ وقتها).
+  static Color statusColor(OrderStatus status, {bool isLate = false}) {
+    if (isLate) return late;
+    switch (status) {
+      case OrderStatus.newOrder:
+        return newOrder;
+      case OrderStatus.ready:
+        return ready;
+      case OrderStatus.delivered:
+        return delivered;
+    }
+  }
 }
 
 /// خط Cairo Bold مضمّن كأصل في التطبيق (assets/fonts/Cairo-Bold.ttf)،
@@ -48,20 +72,34 @@ ThemeData habbaTheme() {
   return base.copyWith(
     scaffoldBackgroundColor: HabbaColors.cream,
     textTheme: cairo.copyWith(
-      displayLarge: cairo.displayLarge
-          ?.copyWith(fontWeight: FontWeight.w900, fontSize: 32),
-      displayMedium: cairo.displayMedium
-          ?.copyWith(fontWeight: FontWeight.w900, fontSize: 26),
-      titleLarge: cairo.titleLarge
-          ?.copyWith(fontWeight: FontWeight.w900, fontSize: 20),
-      titleMedium: cairo.titleMedium
-          ?.copyWith(fontWeight: FontWeight.w900, fontSize: 17),
-      bodyLarge:
-          cairo.bodyLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
-      bodyMedium:
-          cairo.bodyMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 15),
-      labelLarge:
-          cairo.labelLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 15),
+      displayLarge: cairo.displayLarge?.copyWith(
+        fontWeight: FontWeight.w900,
+        fontSize: 32,
+      ),
+      displayMedium: cairo.displayMedium?.copyWith(
+        fontWeight: FontWeight.w900,
+        fontSize: 26,
+      ),
+      titleLarge: cairo.titleLarge?.copyWith(
+        fontWeight: FontWeight.w900,
+        fontSize: 20,
+      ),
+      titleMedium: cairo.titleMedium?.copyWith(
+        fontWeight: FontWeight.w900,
+        fontSize: 17,
+      ),
+      bodyLarge: cairo.bodyLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        fontSize: 16,
+      ),
+      bodyMedium: cairo.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w800,
+        fontSize: 15,
+      ),
+      labelLarge: cairo.labelLarge?.copyWith(
+        fontWeight: FontWeight.w900,
+        fontSize: 15,
+      ),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: HabbaColors.green,
@@ -69,19 +107,26 @@ ThemeData habbaTheme() {
       centerTitle: true,
       elevation: 0,
       titleTextStyle: TextStyle(
-          fontFamily: 'Cairo',
-          fontWeight: FontWeight.w900,
-          fontSize: 20,
-          color: HabbaColors.cream),
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.w900,
+        fontSize: 20,
+        color: HabbaColors.cream,
+      ),
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: HabbaColors.greenDark,
       selectedItemColor: HabbaColors.gold,
       unselectedItemColor: Color(0xFFB9C4A8),
       selectedLabelStyle: TextStyle(
-          fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 11),
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.w900,
+        fontSize: 11,
+      ),
       unselectedLabelStyle: TextStyle(
-          fontFamily: 'Cairo', fontWeight: FontWeight.w800, fontSize: 11),
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.w800,
+        fontSize: 11,
+      ),
       type: BottomNavigationBarType.fixed,
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -89,10 +134,12 @@ ThemeData habbaTheme() {
         backgroundColor: HabbaColors.gold,
         foregroundColor: HabbaColors.green,
         textStyle: const TextStyle(
-            fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 16),
+          fontFamily: 'Cairo',
+          fontWeight: FontWeight.w900,
+          fontSize: 16,
+        ),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         elevation: 4,
         shadowColor: HabbaColors.gold.withValues(alpha: 0.4),
       ),
@@ -101,16 +148,21 @@ ThemeData habbaTheme() {
       filled: true,
       fillColor: HabbaColors.creamCard,
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: HabbaColors.border)),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: HabbaColors.border),
+      ),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: HabbaColors.border)),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: HabbaColors.border),
+      ),
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: HabbaColors.gold, width: 2)),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: HabbaColors.gold, width: 2),
+      ),
       labelStyle: const TextStyle(
-          fontFamily: 'Cairo', fontWeight: FontWeight.w800),
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.w800,
+      ),
     ),
     cardTheme: CardThemeData(
       color: HabbaColors.creamCard,
@@ -129,14 +181,14 @@ ThemeData habbaTheme() {
 class HabbaCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  const HabbaCard(
-      {super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+  const HabbaCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
   @override
   Widget build(BuildContext context) {
-    return GlassContainer.card(
-      padding: padding,
-      child: child,
-    );
+    return GlassContainer.card(padding: padding, child: child);
   }
 }
 
@@ -221,20 +273,25 @@ class HabbaHeroImage extends StatelessWidget {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () async {
-                  final ok = await store
-                      .pickAndSave(ProductImageStore.heroKey);
+                  final ok = await store.pickAndSave(ProductImageStore.heroKey);
                   if (!ok && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('لم يتم تغيير الصورة',
-                                style: TextStyle(fontFamily: 'Cairo'))));
+                      const SnackBar(
+                        content: Text(
+                          'لم يتم تغيير الصورة',
+                          style: TextStyle(fontFamily: 'Cairo'),
+                        ),
+                      ),
+                    );
                   }
                 },
                 child: const Padding(
                   padding: EdgeInsets.all(8),
                   child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedCamera01,
-                      color: HabbaColors.green, size: 20),
+                    icon: HugeIcons.strokeRoundedCamera01,
+                    color: HabbaColors.green,
+                    size: 20,
+                  ),
                 ),
               ),
             ),
@@ -247,14 +304,18 @@ class HabbaHeroImage extends StatelessWidget {
 
 /// حركة موشن موحّدة لقوائم البطاقات: ظهور تدريجي متدرّج من الأسفل.
 extension HabbaStagger on Widget {
-  Widget stagger(int index) => animate(delay: (index * 70).ms)
-      .fadeIn(duration: 350.ms)
-      .slideY(begin: 0.18, end: 0, duration: 350.ms);
+  Widget stagger(int index) =>
+      animate(delay: (index * 70).ms)
+          .fadeIn(duration: 350.ms)
+          .slideY(begin: 0.18, end: 0, duration: 350.ms);
 }
 
 /// زر ذهبي نابض (CTA).
 extension HabbaPulse on Widget {
-  Widget pulseCta() => animate(onPlay: (c) => c.repeat(reverse: true))
-      .scale(begin: const Offset(1, 1), end: const Offset(1.02, 1.02),
-          duration: 900.ms, curve: Curves.easeInOut);
+  Widget pulseCta() => animate(onPlay: (c) => c.repeat(reverse: true)).scale(
+    begin: const Offset(1, 1),
+    end: const Offset(1.02, 1.02),
+    duration: 900.ms,
+    curve: Curves.easeInOut,
+  );
 }

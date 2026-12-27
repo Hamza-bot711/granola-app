@@ -13,8 +13,13 @@ class BaseIngredient {
   final double refGrams; // لكل 200غ أساس
   final double pricePerGram;
   final String unit;
-  const BaseIngredient(this.id, this.name, this.refGrams, this.pricePerGram,
-      [this.unit = 'غ']);
+  const BaseIngredient(
+    this.id,
+    this.name,
+    this.refGrams,
+    this.pricePerGram, [
+    this.unit = 'غ',
+  ]);
 }
 
 const List<BaseIngredient> baseIngredients = [
@@ -132,75 +137,103 @@ double _flavourPrice(String id) {
 
 /// الوصفات الافتراضية (من granola-pricing.md §3)
 List<Recipe> defaultRecipes() => [
-      Recipe(id: 'plain', name: 'سادة', flavour: [], finalWeightPer200gBase: 200),
-      Recipe(
-        id: 'raisin',
-        name: 'زبيب + دبس تمر',
-        flavour: [FlavourItem('raisin', 40), FlavourItem('date_molasses', 60)],
-        finalWeightPer200gBase: 300,
-      ),
-      Recipe(
-        id: 'chocolate',
-        name: 'شوكولاتة (ميجا + بلجيكي)',
-        flavour: [FlavourItem('choc_mega', 60), FlavourItem('choc_belgian', 60)],
-        finalWeightPer200gBase: 320,
-      ),
-      Recipe(
-        id: 'fruits',
-        name: 'فواكه مجففة',
-        flavour: [
-          FlavourItem('cherry', 40),
-          FlavourItem('peach', 30),
-          FlavourItem('apple_dried', 30),
-          FlavourItem('mango_dried', 25),
-          FlavourItem('fruit_flakes', 20),
-        ],
-        finalWeightPer200gBase: 345,
-      ),
-      Recipe(
-        id: 'zaatar',
-        name: 'زعتر (قيد التحديد)',
-        flavour: [],
-        finalWeightPer200gBase: 200,
-        isPlaceholder: true,
-      ),
-    ];
+  Recipe(id: 'plain', name: 'سادة', flavour: [], finalWeightPer200gBase: 200),
+  Recipe(
+    id: 'raisin',
+    name: 'زبيب + دبس تمر',
+    flavour: [FlavourItem('raisin', 40), FlavourItem('date_molasses', 60)],
+    finalWeightPer200gBase: 300,
+  ),
+  Recipe(
+    id: 'chocolate',
+    name: 'شوكولاتة (ميجا + بلجيكي)',
+    flavour: [FlavourItem('choc_mega', 60), FlavourItem('choc_belgian', 60)],
+    finalWeightPer200gBase: 320,
+  ),
+  Recipe(
+    id: 'fruits',
+    name: 'فواكه مجففة',
+    flavour: [
+      FlavourItem('cherry', 40),
+      FlavourItem('peach', 30),
+      FlavourItem('apple_dried', 30),
+      FlavourItem('mango_dried', 25),
+      FlavourItem('fruit_flakes', 20),
+    ],
+    finalWeightPer200gBase: 345,
+  ),
+  Recipe(
+    id: 'zaatar',
+    name: 'زعتر (قيد التحديد)',
+    flavour: [],
+    finalWeightPer200gBase: 200,
+    isPlaceholder: true,
+  ),
+];
 
 /// العبوات الافتراضية (من granola-pricing.md §5)
 List<Package> defaultPackages() => [
-      Package(
-          id: 'round',
-          name: 'عبوة دائرية',
-          capacityGrams: 140,
-          packageWeightGrams: 8,
-          packagePrice: 70,
-          sellPrice: 6000),
-      Package(
-          id: 'long',
-          name: 'عبوة طويلة',
-          capacityGrams: 100,
-          packageWeightGrams: 18,
-          packagePrice: 333,
-          sellPrice: 5000),
-      Package(
-          id: 'brown',
-          name: 'كيس بني',
-          capacityGrams: 160,
-          packageWeightGrams: 6.5,
-          packagePrice: 140,
-          sellPrice: 8000),
-      Package(
-          id: 'transparent',
-          name: 'كيس شفاف 35غ (مجموعة 5)',
-          capacityGrams: 175, // 5 × 35غ
-          packageWeightGrams: 0,
-          packagePrice: 175, // 5 × 35
-          sellPrice: 3500),
-    ];
+  Package(
+    id: 'round',
+    name: 'عبوة دائرية',
+    capacityGrams: 140,
+    packageWeightGrams: 8,
+    packagePrice: 70,
+    sellPrice: 6000,
+  ),
+  Package(
+    id: 'long',
+    name: 'عبوة طويلة',
+    capacityGrams: 100,
+    packageWeightGrams: 18,
+    packagePrice: 333,
+    sellPrice: 5000,
+  ),
+  Package(
+    id: 'brown',
+    name: 'كيس بني',
+    capacityGrams: 160,
+    packageWeightGrams: 6.5,
+    packagePrice: 140,
+    sellPrice: 8000,
+  ),
+  Package(
+    id: 'transparent',
+    name: 'كيس شفاف 35غ (مجموعة 5)',
+    capacityGrams: 175, // 5 × 35غ
+    packageWeightGrams: 0,
+    packagePrice: 175, // 5 × 35
+    sellPrice: 3500,
+  ),
+];
 
 /// تكلفة عبوة واحدة = سعر الجرام × السعة + سعر العبوة
 double packCost(double pricePerGram, Package pkg) =>
     pricePerGram * pkg.capacityGrams + pkg.packagePrice;
+
+/// استهلاك المكونات لطلب كامل (يُخصم من المخزون عند تسجيل الطلب).
+///
+/// العامل = الوزن الكلي المطلوب (سعة العبوة × الكمية) ÷ الوزن النهائي
+/// للوصفة لكل 200غ أساس. كل مكونات الأساس (+ الزيت) تُضرب في نفس العامل،
+/// ومكونات النكهة تُحسب بنفس الطريقة وتُجمَع إن تكررت.
+Map<String, double> orderUsage({
+  required Recipe recipe,
+  required Package pkg,
+  required int qty,
+}) {
+  final usage = <String, double>{};
+  if (recipe.finalWeightPer200gBase <= 0 || qty <= 0) return usage;
+  final factor = (pkg.capacityGrams * qty) / recipe.finalWeightPer200gBase;
+  for (final b in baseIngredients) {
+    usage[b.id] = (usage[b.id] ?? 0) + b.refGrams * factor;
+  }
+  usage['oil'] = oilRefMl * factor;
+  for (final f in recipe.flavour) {
+    usage[f.ingredientId] =
+        (usage[f.ingredientId] ?? 0) + f.gramsPer200gBase * factor;
+  }
+  return usage;
+}
 
 /// الربح الصافي للعبوة = البيع − (مكونات + عبوة + لواصق + تغليف + توصيل + كهرباء + أتعاب)
 double netProfitPerPack({
@@ -217,5 +250,6 @@ double netProfitPerPack({
     settings.labourAvg;
 
 String fmt(double v, [int digits = 2]) => v.toStringAsFixed(digits);
-String fmtInt(double v) =>
-    v.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+String fmtInt(double v) => v
+    .toStringAsFixed(0)
+    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');

@@ -46,6 +46,9 @@ dependencies:
   liquid_glass_widgets: ^1.33.0
   image_picker: ^1.2.4
   path_provider: ^2.1.7
+  # الحفظ المحلي: بيانات التطبيق تنجو من إعادة التشغيل (Hive box مجاني).
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
   # حزم pdf / Appwrite / الإشعارات الفورية
   # تُضاف في المرحلة التالية عند ربط Appwrite الحقيقي.
 

@@ -16,12 +16,40 @@ class Ingredient {
     this.stock = 0,
     this.minStock = 0,
   });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'unit': unit,
+    'pricePerGram': pricePerGram,
+    'stock': stock,
+    'minStock': minStock,
+  };
+
+  factory Ingredient.fromJson(Map<String, dynamic> j) => Ingredient(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    unit: j['unit'] as String? ?? 'غ',
+    pricePerGram: (j['pricePerGram'] as num).toDouble(),
+    stock: (j['stock'] as num?)?.toDouble() ?? 0,
+    minStock: (j['minStock'] as num?)?.toDouble() ?? 0,
+  );
 }
 
 class FlavourItem {
   final String ingredientId;
   final double gramsPer200gBase; // جرام لكل 200غ أساس
   FlavourItem(this.ingredientId, this.gramsPer200gBase);
+
+  Map<String, dynamic> toJson() => {
+    'ingredientId': ingredientId,
+    'gramsPer200gBase': gramsPer200gBase,
+  };
+
+  factory FlavourItem.fromJson(Map<String, dynamic> j) => FlavourItem(
+    j['ingredientId'] as String,
+    (j['gramsPer200gBase'] as num).toDouble(),
+  );
 }
 
 class Recipe {
@@ -37,6 +65,24 @@ class Recipe {
     required this.finalWeightPer200gBase,
     this.isPlaceholder = false,
   });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'flavour': flavour.map((f) => f.toJson()).toList(),
+    'finalWeightPer200gBase': finalWeightPer200gBase,
+    'isPlaceholder': isPlaceholder,
+  };
+
+  factory Recipe.fromJson(Map<String, dynamic> j) => Recipe(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    flavour: (j['flavour'] as List? ?? [])
+        .map((e) => FlavourItem.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    finalWeightPer200gBase: (j['finalWeightPer200gBase'] as num).toDouble(),
+    isPlaceholder: j['isPlaceholder'] as bool? ?? false,
+  );
 }
 
 class Package {
@@ -54,6 +100,24 @@ class Package {
     required this.packagePrice,
     required this.sellPrice,
   });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'capacityGrams': capacityGrams,
+    'packageWeightGrams': packageWeightGrams,
+    'packagePrice': packagePrice,
+    'sellPrice': sellPrice,
+  };
+
+  factory Package.fromJson(Map<String, dynamic> j) => Package(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    capacityGrams: (j['capacityGrams'] as num).toDouble(),
+    packageWeightGrams: (j['packageWeightGrams'] as num?)?.toDouble() ?? 0,
+    packagePrice: (j['packagePrice'] as num?)?.toDouble() ?? 0,
+    sellPrice: (j['sellPrice'] as num).toDouble(),
+  );
 }
 
 class Customer {
@@ -69,6 +133,22 @@ class Customer {
     this.location = '',
     this.notes = '',
   });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'location': location,
+    'notes': notes,
+  };
+
+  factory Customer.fromJson(Map<String, dynamic> j) => Customer(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    phone: j['phone'] as String? ?? '',
+    location: j['location'] as String? ?? '',
+    notes: j['notes'] as String? ?? '',
+  );
 }
 
 enum OrderStatus { newOrder, ready, delivered }
@@ -112,7 +192,43 @@ class OrderItem {
     this.source = 'manual',
   });
   double get remaining => sellTotal - paid;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'customerId': customerId,
+    'recipeId': recipeId,
+    'packageId': packageId,
+    'qty': qty,
+    'sellTotal': sellTotal,
+    'paid': paid,
+    'deliveryCost': deliveryCost,
+    'status': status.index,
+    'createdAt': createdAt.toIso8601String(),
+    'source': source,
+  };
+
+  factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
+    id: j['id'] as String,
+    customerId: j['customerId'] as String,
+    recipeId: j['recipeId'] as String,
+    packageId: j['packageId'] as String,
+    qty: (j['qty'] as num).toInt(),
+    sellTotal: (j['sellTotal'] as num).toDouble(),
+    paid: (j['paid'] as num?)?.toDouble() ?? 0,
+    deliveryCost: (j['deliveryCost'] as num?)?.toDouble() ?? 0,
+    status: OrderStatus.values[(j['status'] as num?)?.toInt() ?? 0],
+    createdAt: DateTime.parse(j['createdAt'] as String),
+    source: j['source'] as String? ?? 'manual',
+  );
 }
+
+/// طلب متأخر: لم يُوصل بعد ومرّ على إنشائه أكثر من [threshold].
+bool orderIsLate(
+  OrderItem o, {
+  Duration threshold = const Duration(hours: 48),
+}) =>
+    o.status != OrderStatus.delivered &&
+    DateTime.now().difference(o.createdAt) > threshold;
 
 class Payment {
   final String id;
@@ -127,6 +243,22 @@ class Payment {
     required this.date,
     this.method = 'نقدي',
   });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'orderId': orderId,
+    'amount': amount,
+    'date': date.toIso8601String(),
+    'method': method,
+  };
+
+  factory Payment.fromJson(Map<String, dynamic> j) => Payment(
+    id: j['id'] as String,
+    orderId: j['orderId'] as String,
+    amount: (j['amount'] as num).toDouble(),
+    date: DateTime.parse(j['date'] as String),
+    method: j['method'] as String? ?? 'نقدي',
+  );
 }
 
 class Invoice {
@@ -144,6 +276,24 @@ class Invoice {
     required this.totalPrice,
     required this.date,
   });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'ingredientId': ingredientId,
+    'supplier': supplier,
+    'qty': qty,
+    'totalPrice': totalPrice,
+    'date': date.toIso8601String(),
+  };
+
+  factory Invoice.fromJson(Map<String, dynamic> j) => Invoice(
+    id: j['id'] as String,
+    ingredientId: j['ingredientId'] as String,
+    supplier: j['supplier'] as String? ?? '',
+    qty: (j['qty'] as num).toDouble(),
+    totalPrice: (j['totalPrice'] as num).toDouble(),
+    date: DateTime.parse(j['date'] as String),
+  );
 }
 
 /// إعدادات التكاليف الإضافية — من granola-pricing.md §6
@@ -153,4 +303,27 @@ class Settings {
   double deliveryPerOrder = 833; // توصيل 667–1000 للطلب، الوسط 833
   double electricityPerPack = 1.5; // كهرباء ~1–2 ريال للعبوة
   double labourAvg = 0; // متوسط الأتعاب للعبوة — لم يحدد بعد
+
+  Settings();
+
+  Map<String, dynamic> toJson() => {
+    'stickerCost': stickerCost,
+    'packagingExtra': packagingExtra,
+    'deliveryPerOrder': deliveryPerOrder,
+    'electricityPerPack': electricityPerPack,
+    'labourAvg': labourAvg,
+  };
+
+  factory Settings.fromJson(Map<String, dynamic> j) {
+    final s = Settings();
+    s.stickerCost = (j['stickerCost'] as num?)?.toDouble() ?? s.stickerCost;
+    s.packagingExtra =
+        (j['packagingExtra'] as num?)?.toDouble() ?? s.packagingExtra;
+    s.deliveryPerOrder =
+        (j['deliveryPerOrder'] as num?)?.toDouble() ?? s.deliveryPerOrder;
+    s.electricityPerPack =
+        (j['electricityPerPack'] as num?)?.toDouble() ?? s.electricityPerPack;
+    s.labourAvg = (j['labourAvg'] as num?)?.toDouble() ?? s.labourAvg;
+    return s;
+  }
 }

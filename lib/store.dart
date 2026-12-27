@@ -1,10 +1,45 @@
-// مخزن البيانات في الذاكرة — المرحلة 1 + نواة المرحلة 2.
+// مخزن البيانات — حفظ محلي عبر Hive (ينجو من إعادة التشغيل) + نواة المرحلة 2.
 // يعمل بدون إنترنت. المزامنة مع Appwrite تتم لاحقاً عند إدخال بيانات
 // الاعتماد الحقيقية في appwrite_config.dart (انظر AppwriteConfig.isConfigured).
 // التصدير: CSV متوافق مع Excel + تقرير نصي جاهز للطباعة/PDF.
+//
+// الحفظ: كل تعديل على المخزن يستدعي _persist() التي تكتب الحالة كاملة
+// (JSON واحد) في Hive box باسم 'habba_store'. عند الإقلاع load() تقرأ
+// الحالة المحفوظة؛ إن لم توجد (أول تشغيل) تُزرع البيانات الافتراضية.
+
+import 'dart:convert';
+
+import 'package:hive_flutter/hive_flutter.dart';
 
 import 'calculator.dart';
 import 'models.dart';
+
+/// اسم صندوق Hive والحفظ المحلي — قابل للتبديل في الاختبارات (Hive.init).
+class LocalStore {
+  static const boxName = 'habba_store_v1';
+  static const stateKey = 'state';
+
+  /// قراءة الحالة المحفوظة (null = لا شيء محفوظ بعد).
+  static Future<String?> read() async {
+    try {
+      final box = await Hive.openBox(boxName);
+      return box.get(stateKey) as String?;
+    } catch (_) {
+      // Hive غير مُهيّأ (اختبارات/ويب): الحالة تبقى في الذاكرة فقط.
+      return null;
+    }
+  }
+
+  /// كتابة الحالة المحفوظة.
+  static Future<void> write(String json) async {
+    try {
+      final box = await Hive.openBox(boxName);
+      await box.put(stateKey, json);
+    } catch (_) {
+      // تخزين غير متاح: الحفظ في الذاكرة فقط.
+    }
+  }
+}
 
 class AppStore {
   final Settings settings = Settings();
@@ -20,6 +55,76 @@ class AppStore {
     _seedIngredients();
     recipes.addAll(defaultRecipes());
     packages.addAll(defaultPackages());
+  }
+
+  /// تحميل الحالة المحفوظة عند الإقلاع. إن وُجد محفوظ تُستبدل
+  // القيم الافتراضية بالكامل؛ وإن غاب أو فُسد تُبقى الافتراضيات.
+  Future<void> load() async {
+    final raw = await LocalStore.read();
+    if (raw == null) return;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      _applyJson(j);
+    } catch (_) {
+      // حالة محفوظة تالفة: لا نكسر التطبيق — نُبقي الافتراضيات.
+    }
+  }
+
+  /// حفظ الحالة كاملة (يستدعى بعد كل تعديل).
+  Future<void> save() async {
+    await LocalStore.write(jsonEncode(toJson()));
+  }
+
+  void _persist() {
+    // حفظ في الخلفية — الواجهة لا تنتظر القرص.
+    save();
+  }
+
+  Map<String, dynamic> toJson() => {
+    'settings': settings.toJson(),
+    'ingredients': ingredients.map((i) => i.toJson()).toList(),
+    'recipes': recipes.map((r) => r.toJson()).toList(),
+    'packages': packages.map((p) => p.toJson()).toList(),
+    'customers': customers.map((c) => c.toJson()).toList(),
+    'orders': orders.map((o) => o.toJson()).toList(),
+    'payments': payments.map((p) => p.toJson()).toList(),
+    'invoices': invoices.map((i) => i.toJson()).toList(),
+  };
+
+  void _applyJson(Map<String, dynamic> j) {
+    if (j['settings'] is Map) {
+      final s = Settings.fromJson(j['settings'] as Map<String, dynamic>);
+      settings
+        ..stickerCost = s.stickerCost
+        ..packagingExtra = s.packagingExtra
+        ..deliveryPerOrder = s.deliveryPerOrder
+        ..electricityPerPack = s.electricityPerPack
+        ..labourAvg = s.labourAvg;
+    }
+    void replace<T>(
+      List<T> target,
+      Object? src,
+      T Function(Map<String, dynamic>) from,
+    ) {
+      target
+        ..clear()
+        ..addAll(
+          (src as List? ?? []).map((e) => from(e as Map<String, dynamic>)),
+        );
+    }
+
+    replace(ingredients, j['ingredients'], Ingredient.fromJson);
+    replace(recipes, j['recipes'], Recipe.fromJson);
+    replace(packages, j['packages'], Package.fromJson);
+    replace(customers, j['customers'], Customer.fromJson);
+    replace(orders, j['orders'], OrderItem.fromJson);
+    replace(payments, j['payments'], Payment.fromJson);
+    replace(invoices, j['invoices'], Invoice.fromJson);
+
+    // حالة محفوظة ناقصة: زرع الافتراضيات المفقودة دون كسر البيانات.
+    if (ingredients.isEmpty) _seedIngredients();
+    if (recipes.isEmpty) recipes.addAll(defaultRecipes());
+    if (packages.isEmpty) packages.addAll(defaultPackages());
   }
 
   void _seedIngredients() {
@@ -44,26 +149,40 @@ class AppStore {
       ('oil', 'زيت جوز هند عضوي', 'مل', 24.33, 500.0, 100.0),
     ];
     for (final s in seed) {
-      ingredients.add(Ingredient(
-        id: s.$1,
-        name: s.$2,
-        unit: s.$3,
-        pricePerGram: s.$4,
-        stock: s.$5,
-        minStock: s.$6,
-      ));
+      ingredients.add(
+        Ingredient(
+          id: s.$1,
+          name: s.$2,
+          unit: s.$3,
+          pricePerGram: s.$4,
+          stock: s.$5,
+          minStock: s.$6,
+        ),
+      );
     }
   }
 
   /// أسعار الجرام الحالية (من الفواتير) — تُستخدم في الحاسبة،
   /// فإذا تغيّر سعر صنف، تتغير كل الحسابات والعروض تلقائياً.
-  Map<String, double> get currentPrices =>
-      {for (final i in ingredients) i.id: i.pricePerGram};
+  Map<String, double> get currentPrices => {
+    for (final i in ingredients) i.id: i.pricePerGram,
+  };
+
+  /// مكونات تحت أو عند حد التنبيه.
+  List<Ingredient> get lowStock =>
+      ingredients.where((i) => i.stock <= i.minStock).toList();
 
   Recipe recipeById(String id) =>
       recipes.firstWhere((r) => r.id == id, orElse: () => recipes.first);
   Package packageById(String id) =>
       packages.firstWhere((p) => p.id == id, orElse: () => packages.first);
+  Ingredient? ingredientById(String id) {
+    for (final i in ingredients) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
   Customer? customerById(String id) {
     for (final c in customers) {
       if (c.id == id) return c;
@@ -76,11 +195,19 @@ class AppStore {
 
   Customer addCustomer(String name, String phone, String location) {
     final c = Customer(
-        id: _newId('c'), name: name, phone: phone, location: location);
+      id: _newId('c'),
+      name: name,
+      phone: phone,
+      location: location,
+    );
     customers.add(c);
+    _persist();
     return c;
   }
 
+  /// تسجيل طلب كامل: يُخصم المخزون تلقائياً (orderUsage)، وتُسجَّل
+  /// الدفعة الأولى كسجل Payment مستقل إن كانت paid > 0.
+  /// [sellTotal] الاختياري يتجاوز سعر العبوة × الكمية (تسعير خاص).
   OrderItem addOrder({
     required String customerId,
     required String recipeId,
@@ -88,6 +215,7 @@ class AppStore {
     required int qty,
     required double paid,
     double deliveryCost = 0,
+    double? sellTotal,
     String source = 'manual',
   }) {
     final pkg = packageById(packageId);
@@ -97,37 +225,133 @@ class AppStore {
       recipeId: recipeId,
       packageId: packageId,
       qty: qty,
-      sellTotal: pkg.sellPrice * qty,
-      paid: paid,
+      sellTotal: sellTotal ?? pkg.sellPrice * qty,
+      paid: 0,
       deliveryCost: deliveryCost,
       createdAt: DateTime.now(),
       source: source,
     );
     orders.add(o);
+    _deductStock(recipeById(recipeId), pkg, qty);
+    if (paid > 0) {
+      addPayment(o.id, paid);
+    } else {
+      _persist();
+    }
     return o;
   }
 
+  /// خصم مكونات الطلب من المخزون (لا يقل عن صفر).
+  void _deductStock(Recipe recipe, Package pkg, int qty) {
+    final usage = orderUsage(recipe: recipe, pkg: pkg, qty: qty);
+    for (final e in usage.entries) {
+      final ing = ingredientById(e.key);
+      if (ing == null) continue;
+      ing.stock = (ing.stock - e.value).clamp(0, double.infinity);
+    }
+  }
+
   void addPayment(String orderId, double amount, [String method = 'نقدي']) {
-    payments.add(Payment(
+    payments.add(
+      Payment(
         id: _newId('p'),
         orderId: orderId,
         amount: amount,
         date: DateTime.now(),
-        method: method));
+        method: method,
+      ),
+    );
     for (final o in orders) {
       if (o.id == orderId) o.paid += amount;
     }
+    _persist();
   }
 
-  void addInvoice(String ingredientId, String supplier, double qty,
-      double totalPrice) {
-    invoices.add(Invoice(
+  void setOrderStatus(OrderItem order, OrderStatus status) {
+    order.status = status;
+    _persist();
+  }
+
+  /// إضافة/تعديل وصفة (المحرر الكامل في forms.dart).
+  void upsertRecipe({
+    String? id,
+    required String name,
+    required List<FlavourItem> flavour,
+    required double finalWeightPer200gBase,
+    bool isPlaceholder = false,
+  }) {
+    final rid = id ?? 'custom${DateTime.now().millisecondsSinceEpoch}';
+    final idx = recipes.indexWhere((r) => r.id == rid);
+    final r = Recipe(
+      id: rid,
+      name: name,
+      flavour: flavour,
+      finalWeightPer200gBase: finalWeightPer200gBase,
+      isPlaceholder: isPlaceholder,
+    );
+    if (idx >= 0) {
+      recipes[idx] = r;
+    } else {
+      recipes.add(r);
+    }
+    _persist();
+  }
+
+  void removeRecipe(String id) {
+    recipes.removeWhere((r) => r.id == id);
+    _persist();
+  }
+
+  /// إضافة/تعديل عبوة (المحرر الكامل في forms.dart).
+  void upsertPackage({
+    String? id,
+    required String name,
+    required double capacityGrams,
+    required double packageWeightGrams,
+    required double packagePrice,
+    required double sellPrice,
+  }) {
+    final pid = id ?? 'pkg${DateTime.now().millisecondsSinceEpoch}';
+    final idx = packages.indexWhere((p) => p.id == pid);
+    final p = Package(
+      id: pid,
+      name: name,
+      capacityGrams: capacityGrams,
+      packageWeightGrams: packageWeightGrams,
+      packagePrice: packagePrice,
+      sellPrice: sellPrice,
+    );
+    if (idx >= 0) {
+      packages[idx] = p;
+    } else {
+      packages.add(p);
+    }
+    _persist();
+  }
+
+  void removePackage(String id) {
+    packages.removeWhere((p) => p.id == id);
+    _persist();
+  }
+
+  /// فاتورة جديدة: تحدّث سعر الجرام وتضيف الكمية للمخزون تلقائياً.
+  void addInvoice(
+    String ingredientId,
+    String supplier,
+    double qty,
+    double totalPrice, {
+    DateTime? date,
+  }) {
+    invoices.add(
+      Invoice(
         id: _newId('i'),
         ingredientId: ingredientId,
         supplier: supplier,
         qty: qty,
         totalPrice: totalPrice,
-        date: DateTime.now()));
+        date: date ?? DateTime.now(),
+      ),
+    );
     // تحديث سعر الجرام من الفاتورة الجديدة — تتغير كل الحسابات تلقائياً
     for (final ing in ingredients) {
       if (ing.id == ingredientId && qty > 0) {
@@ -135,11 +359,11 @@ class AppStore {
         ing.stock += qty;
       }
     }
+    _persist();
   }
 
   // ---- التقارير ----
-  double get totalSales =>
-      orders.fold(0, (s, o) => s + o.sellTotal);
+  double get totalSales => orders.fold(0, (s, o) => s + o.sellTotal);
   double get totalPaid => orders.fold(0, (s, o) => s + o.paid);
   double get totalRemaining => orders.fold(0, (s, o) => s + o.remaining);
   double get totalProfit {
@@ -147,10 +371,17 @@ class AppStore {
     for (final o in orders) {
       final r = recipeById(o.recipeId);
       final calc = calculateBatch(
-          recipe: r, oatsGrams: 50, prices: currentPrices);
+        recipe: r,
+        oatsGrams: 50,
+        prices: currentPrices,
+      );
       final pkg = packageById(o.packageId);
-      p += netProfitPerPack(
-              pricePerGram: calc.pricePerGram, pkg: pkg, settings: settings) *
+      p +=
+          netProfitPerPack(
+            pricePerGram: calc.pricePerGram,
+            pkg: pkg,
+            settings: settings,
+          ) *
           o.qty;
     }
     return p;
@@ -163,12 +394,12 @@ class AppStore {
       if (o.remaining > 0) {
         final c = customerById(o.customerId);
         out.add(
-            'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ريال (طلب ${o.id.substring(1, 7)})');
+          'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ريال (طلب ${o.id.substring(1, 7)})',
+        );
       }
       if (o.status != OrderStatus.delivered) {
         final c = customerById(o.customerId);
-        out.add(
-            'طلب لم يوصل بعد: ${c?.name ?? 'عميل'} — ${o.status.label}');
+        out.add('طلب لم يوصل بعد: ${c?.name ?? 'عميل'} — ${o.status.label}');
       }
     }
     for (final i in ingredients) {
@@ -181,11 +412,14 @@ class AppStore {
 
   /// تصدير CSV متوافق مع Excel (يُنسخ أو يُحفظ كملف)
   String exportOrdersCsv() {
-    final buf = StringBuffer('التاريخ,العميل,الوصفة,العبوة,الكمية,البيع,المدفوع,الباقي,الحالة\n');
+    final buf = StringBuffer(
+      'التاريخ,العميل,الوصفة,العبوة,الكمية,البيع,المدفوع,الباقي,الحالة\n',
+    );
     for (final o in orders) {
       final c = customerById(o.customerId);
       buf.writeln(
-          '${o.createdAt.toIso8601String().substring(0, 10)},${c?.name ?? ''},${recipeById(o.recipeId).name},${packageById(o.packageId).name},$o.qty,$o.sellTotal,$o.paid,${o.remaining},${o.status.label}');
+        '${o.createdAt.toIso8601String().substring(0, 10)},${c?.name ?? ''},${recipeById(o.recipeId).name},${packageById(o.packageId).name},$o.qty,$o.sellTotal,$o.paid,${o.remaining},${o.status.label}',
+      );
     }
     buf.writeln('الإجمالي,,,,,$totalSales,$totalPaid,$totalRemaining,');
     return buf.toString();

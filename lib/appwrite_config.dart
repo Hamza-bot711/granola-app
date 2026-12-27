@@ -11,7 +11,8 @@ class AppwriteConfig {
   static const String endpoint = 'https://cloud.appwrite.io/v1'; // PLACEHOLDER
   static const String projectId = 'YOUR_APPWRITE_PROJECT_ID'; // PLACEHOLDER
   static const String databaseId = 'granola'; // PLACEHOLDER
-  static const String apiKey = 'YOUR_APPWRITE_API_KEY'; // PLACEHOLDER — لا تضع مفتاحاً حقيقياً في الكود
+  static const String apiKey =
+      'YOUR_APPWRITE_API_KEY'; // PLACEHOLDER — لا تضع مفتاحاً حقيقياً في الكود
 
   static const Map<String, String> collections = {
     'ingredients': 'ingredients',

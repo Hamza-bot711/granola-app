@@ -79,8 +79,7 @@ class ProductImageStore extends ChangeNotifier {
         final file = File('${dir.path}/$key.$safeExt');
         await file.writeAsBytes(bytes);
         _paths[key] = file.path;
-        await (await _indexFile())
-            .writeAsString(jsonEncode(_paths));
+        await (await _indexFile()).writeAsString(jsonEncode(_paths));
       } catch (_) {
         // Storage unavailable (e.g. web/test): image stays in memory.
       }
@@ -92,12 +91,22 @@ class ProductImageStore extends ChangeNotifier {
   }
 
   /// Widget showing the custom image for [key], or [fallback] if none.
-  Widget imageFor(String key, Widget fallback,
-      {double? width, double? height, BoxFit fit = BoxFit.cover}) {
+  Widget imageFor(
+    String key,
+    Widget fallback, {
+    double? width,
+    double? height,
+    BoxFit fit = BoxFit.cover,
+  }) {
     final b = _bytes[key];
     if (b != null) {
-      return Image.memory(b,
-          width: width, height: height, fit: fit, gaplessPlayback: true);
+      return Image.memory(
+        b,
+        width: width,
+        height: height,
+        fit: fit,
+        gaplessPlayback: true,
+      );
     }
     return fallback;
   }

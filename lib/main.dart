@@ -7,8 +7,10 @@ import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
+
 import 'product_images.dart';
 import 'screens.dart';
 import 'store.dart';
@@ -19,22 +21,47 @@ Future<void> main() async {
   // الخط مضمّن كأصل في التطبيق — لا تحميل من الإنترنت عند التشغيل.
   GoogleFonts.config.allowRuntimeFetching = false;
   await LiquidGlassWidgets.initialize();
+  // الحفظ المحلي: Hive box في مستندات التطبيق — البيانات تنجو من
+  // إعادة التشغيل. initFlutter قد يفشل على الويب/الاختبار — نتجاهله.
+  try {
+    await Hive.initFlutter();
+  } catch (_) {}
   // Load any product images Hamza saved earlier (offline, local).
   try {
     await ProductImageStore.instance.load();
   } catch (_) {}
-  runApp(const HabbaApp());
+  // تحميل الحالة المحفوظة قبل رسم الواجهة (أول تشغيل: الافتراضيات).
+  final store = AppStore();
+  await store.load();
+  runApp(HabbaApp(store: store));
 }
 
 class HabbaApp extends StatefulWidget {
-  const HabbaApp({super.key});
+  const HabbaApp({super.key, this.store});
+
+  /// مخزن جاهز (محمّل من الذاكرة المحلية). عند غيابه (الاختبارات)
+  /// تُنشأ الحالة افتراضيات في الذاكرة.
+  final AppStore? store;
+
   @override
   State<HabbaApp> createState() => _HabbaAppState();
 }
 
 class _HabbaAppState extends State<HabbaApp> {
-  final AppStore store = AppStore();
+  late final AppStore store = widget.store ?? AppStore();
+  late bool _storeReady;
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _storeReady = widget.store != null;
+    if (widget.store == null) {
+      store.load().then((_) {
+        if (mounted) setState(() => _storeReady = true);
+      });
+    }
+  }
 
   static const _titles = [
     'الرئيسية',
@@ -55,8 +82,7 @@ class _HabbaAppState extends State<HabbaApp> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(
-          store: store, onNavigate: (i) => setState(() => _index = i)),
+      HomeScreen(store: store, onNavigate: (i) => setState(() => _index = i)),
       CalculatorScreen(store: store),
       RecipesScreen(store: store),
       PackagesScreen(store: store),
@@ -87,8 +113,12 @@ class _HabbaAppState extends State<HabbaApp> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset('assets/logo-habba-icon.png',
-                      width: 38, height: 38, fit: BoxFit.cover),
+                  child: Image.asset(
+                    'assets/logo-habba-icon.png',
+                    width: 38,
+                    height: 38,
+                    fit: BoxFit.cover,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Text(_titles[_index]),
@@ -96,21 +126,25 @@ class _HabbaAppState extends State<HabbaApp> {
             ),
           ),
           // طبقة زجاج سائل واحدة لكل الشاشات (أداء أفضل من طبقة لكل بطاقة).
-          body: AdaptiveLiquidGlassLayer(
-            child: PageTransitionSwitcher(
-              duration: const Duration(milliseconds: 350),
-              transitionBuilder: (child, animation, secondaryAnimation) =>
-                  FadeThroughTransition(
-                animation: animation,
-                secondaryAnimation: secondaryAnimation,
-                child: child,
-              ),
-              child: KeyedSubtree(
-                key: ValueKey<int>(_index),
-                child: pages[_index],
-              ),
-            ),
-          ),
+          body: !_storeReady
+              ? const Center(
+                  child: CircularProgressIndicator(color: HabbaColors.gold),
+                )
+              : AdaptiveLiquidGlassLayer(
+                  child: PageTransitionSwitcher(
+                    duration: const Duration(milliseconds: 350),
+                    transitionBuilder: (child, animation, secondaryAnimation) =>
+                        FadeThroughTransition(
+                          animation: animation,
+                          secondaryAnimation: secondaryAnimation,
+                          child: child,
+                        ),
+                    child: KeyedSubtree(
+                      key: ValueKey<int>(_index),
+                      child: pages[_index],
+                    ),
+                  ),
+                ),
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: navIndex < 0 ? 0 : navIndex,
             onTap: (i) => setState(() => _index = _navPages[i]),
@@ -118,18 +152,25 @@ class _HabbaAppState extends State<HabbaApp> {
             // الرئيسية يميناً، ثم الحاسبة، الوصفات، الطلبات، التقارير يساراً.
             items: const [
               BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedHome01), label: 'الرئيسية'),
+                icon: HugeIcon(icon: HugeIcons.strokeRoundedHome01),
+                label: 'الرئيسية',
+              ),
               BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCalculator01),
-                  label: 'الحاسبة'),
+                icon: HugeIcon(icon: HugeIcons.strokeRoundedCalculator01),
+                label: 'الحاسبة',
+              ),
               BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCookingPot),
-                  label: 'الوصفات'),
+                icon: HugeIcon(icon: HugeIcons.strokeRoundedCookingPot),
+                label: 'الوصفات',
+              ),
               BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedReceipt), label: 'الطلبات'),
+                icon: HugeIcon(icon: HugeIcons.strokeRoundedReceipt),
+                label: 'الطلبات',
+              ),
               BottomNavigationBarItem(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedBarChart),
-                  label: 'التقارير'),
+                icon: HugeIcon(icon: HugeIcons.strokeRoundedBarChart),
+                label: 'التقارير',
+              ),
             ],
           ),
         ),
