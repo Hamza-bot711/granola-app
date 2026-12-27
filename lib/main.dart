@@ -1,23 +1,33 @@
-// تطبيق القرانولا — حاسبة، وصفات، عبوات، عملاء، طلبات، مخزون، تقارير، إشعارات
+// تطبيق حَبّة — سناك صحي خالٍ من المضافات
+// حاسبة، وصفات، عبوات، عملاء، طلبات، مخزون، تقارير، إشعارات
 // عربي RTL بالكامل. الخطة الكاملة: ../granola-app-full-plan.md
 // الأسعار: ../granola-pricing.md (فواتير 27 ديسمبر 2026)
 
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'screens.dart';
 import 'store.dart';
+import 'theme.dart';
 
-void main() {
-  runApp(const GranolaApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // الخط مضمّن كأصل في التطبيق — لا تحميل من الإنترنت عند التشغيل.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  await LiquidGlassWidgets.initialize();
+  runApp(const HabbaApp());
 }
 
-class GranolaApp extends StatefulWidget {
-  const GranolaApp({super.key});
+class HabbaApp extends StatefulWidget {
+  const HabbaApp({super.key});
   @override
-  State<GranolaApp> createState() => _GranolaAppState();
+  State<HabbaApp> createState() => _HabbaAppState();
 }
 
-class _GranolaAppState extends State<GranolaApp> {
+class _HabbaAppState extends State<HabbaApp> {
   final AppStore store = AppStore();
   int _index = 0;
 
@@ -47,7 +57,7 @@ class _GranolaAppState extends State<GranolaApp> {
       SettingsScreen(store: store),
     ];
     return MaterialApp(
-      title: 'تطبيق القرانولا',
+      title: 'حَبّة',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
@@ -56,45 +66,69 @@ class _GranolaAppState extends State<GranolaApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF0A2A34),
-            primary: const Color(0xFF0A2A34)),
-        useMaterial3: true,
-      ),
+      theme: habbaTheme(),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(_titles[_index]),
-            backgroundColor: const Color(0xFF0A2A34),
-            foregroundColor: Colors.white,
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset('assets/logo-habba-icon.png',
+                      width: 38, height: 38, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 10),
+                Text(_titles[_index]),
+              ],
+            ),
           ),
-          body: pages[_index],
+          // طبقة زجاج سائل واحدة لكل الشاشات (أداء أفضل من طبقة لكل بطاقة).
+          body: AdaptiveLiquidGlassLayer(
+            child: PageTransitionSwitcher(
+              duration: const Duration(milliseconds: 350),
+              transitionBuilder: (child, animation, secondaryAnimation) =>
+                  FadeThroughTransition(
+                animation: animation,
+                secondaryAnimation: secondaryAnimation,
+                child: child,
+              ),
+              child: KeyedSubtree(
+                key: ValueKey<int>(_index),
+                child: pages[_index],
+              ),
+            ),
+          ),
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: _index,
-            type: BottomNavigationBarType.fixed,
-            selectedItemColor: const Color(0xFF0A2A34),
-            unselectedItemColor: Colors.grey,
             onTap: (i) => setState(() => _index = i),
+            // في RTL يظهر أول عنصر على اليمين تلقائياً:
+            // الرئيسية يميناً، ثم الحاسبة، الوصفات، العبوات، العملاء،
+            // الطلبات، المخزون، التقارير، الإعدادات يساراً.
             items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الرئيسية'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.calculate), label: 'الحاسبة'),
+                  icon: Icon(PhosphorIconsBold.house), label: 'الرئيسية'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.restaurant_menu), label: 'الوصفات'),
+                  icon: Icon(PhosphorIconsBold.calculator),
+                  label: 'الحاسبة'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.inventory_2), label: 'العبوات'),
+                  icon: Icon(PhosphorIconsBold.cookingPot),
+                  label: 'الوصفات'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.people), label: 'العملاء'),
+                  icon: Icon(PhosphorIconsBold.package), label: 'العبوات'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.receipt_long), label: 'الطلبات'),
+                  icon: Icon(PhosphorIconsBold.users), label: 'العملاء'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.warehouse), label: 'المخزون'),
+                  icon: Icon(PhosphorIconsBold.receipt), label: 'الطلبات'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.bar_chart), label: 'التقارير'),
+                  icon: Icon(PhosphorIconsBold.warehouse),
+                  label: 'المخزون'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.settings), label: 'الإعدادات'),
+                  icon: Icon(PhosphorIconsBold.chartBar),
+                  label: 'التقارير'),
+              BottomNavigationBarItem(
+                  icon: Icon(PhosphorIconsBold.gear), label: 'الإعدادات'),
             ],
           ),
         ),

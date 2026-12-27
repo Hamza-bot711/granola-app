@@ -102,3 +102,17 @@ flutter build apk --debug   # قد يفشل محلياً بسبب الذاكرة
 - ⏳ وصفة الزعتر: الكمية والسعر لم يحددا بعد (عنصر نائب في التطبيق)
 - ⏳ متوسط الأتعاب للعبوة: لم يحدد بعد (0 في الإعدادات)
 - ⏳ APK: لم يُبنَ محلياً (ذاكرة) — يُبنى عبر GitHub Actions
+
+## التصميم — حَبّة
+- الألوان: كريمي #F7F3E8، أخضر داكن #2F4A1E، ذهبي #D9A441 فقط.
+- الخط: Cairo Bold 900 مضمّن كأصل (assets/fonts/Cairo-Bold.ttf)، و Tajawal بديل؛
+  google_fonts مضبوط على عدم التحميل من الإنترنت.
+- المكتبات: google_fonts، flutter_animate، animations، cached_network_image،
+  shimmer، lottie، flex_color_scheme، flutter_svg، phosphor_flutter،
+  getwidget، liquid_glass_widgets (بطاقات زجاجية GlassCard).
+- نظام التصميم في lib/theme.dart: ألوان، أنماط نص Cairo Bold، بطاقات
+  زجاجية/بيضاء، صورة البطل (منتجات حَبّة)، حركات متدرجة للقوائم،
+  نبض للزر الذهبي، انتقال FadeThrough بين الشاشات.
+- الشريط السفلي RTL: الرئيسية يميناً، ثم الحاسبة، الوصفات، العبوات،
+  العملاء، الطلبات، المخزون، التقارير، الإعدادات يساراً.
+- أيقونة التطبيق: شعار حَبّة (assets/logo-habba-icon.png).

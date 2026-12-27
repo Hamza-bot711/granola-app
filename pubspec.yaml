@@ -32,8 +32,19 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  # لا توجد حزم خارجية: التطبيق يعمل بدون إنترنت، والتصدير CSV/نصي،
-  # والتذكير داخل التطبيق. حزم pdf / Appwrite / الإشعارات الفورية
+  # مكتبات التصميم الاحترافية (مجانية) — حَبّة:
+  google_fonts: ^6.3.2
+  flutter_animate: ^4.5.0
+  animations: ^2.1.0
+  cached_network_image: ^3.4.1
+  shimmer: ^3.0.0
+  lottie: ^3.3.2
+  flex_color_scheme: ^8.3.0
+  flutter_svg: ^2.2.1
+  phosphor_flutter: ^2.1.0
+  getwidget: ^7.0.0
+  liquid_glass_widgets: ^0.2.0
+  # حزم pdf / Appwrite / الإشعارات الفورية
   # تُضاف في المرحلة التالية عند ربط Appwrite الحقيقي.
 
 dev_dependencies:
@@ -57,6 +68,22 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/logo-habba-only.png
+    - assets/logo-habba-icon.png
+    - assets/hero-packs.jpg
+    - assets/lottie/success.json
+
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 900
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:
