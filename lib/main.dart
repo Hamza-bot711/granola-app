@@ -11,6 +11,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import 'notifications.dart';
 import 'product_images.dart';
 import 'screens.dart';
 import 'store.dart';
@@ -33,6 +34,10 @@ Future<void> main() async {
   // تحميل الحالة المحفوظة قبل رسم الواجهة (أول تشغيل: الافتراضيات).
   final store = AppStore();
   await store.load();
+  // إشعارات الجهاز: تهيئة (قناة + صلاحية Android 13+) + فحص فوري واحد
+  // عند الإقلاع + جدولة الفحص اليومي. لا تكسر الإقلاع أبداً.
+  await NotificationService.instance.init();
+  await NotificationService.instance.checkAndNotify(store);
   runApp(HabbaApp(store: store));
 }
 

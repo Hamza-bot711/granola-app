@@ -297,12 +297,19 @@ class Invoice {
 }
 
 /// إعدادات التكاليف الإضافية — من granola-pricing.md §6
+/// + تفعيلات إشعارات الجهاز (أربع حالات، اعتماد حمزة 2026-12-27).
 class Settings {
   double stickerCost = 7.64; // لواصق للعبوة (كبير 5.56 + صغير 2.08)
   double packagingExtra = 110; // تغليف إضافي 100–120، الوسط 110
   double deliveryPerOrder = 833; // توصيل 667–1000 للطلب، الوسط 833
   double electricityPerPack = 1.5; // كهرباء ~1–2 ريال للعبوة
   double labourAvg = 0; // متوسط الأتعاب للعبوة — لم يحدد بعد
+
+  // تفعيلات الإشعارات (flutter_local_notifications).
+  bool notifyLowStock = true; // صنف تحت الحد الأدنى
+  bool notifyOrders = true; // طلب جديد / غير موصَّل
+  bool notifyPayments = true; // متبقٍ / متأخر على الطلبات
+  bool notifyDelivery = true; // جهوزية للتسليم أو التسليم
 
   Settings();
 
@@ -312,6 +319,10 @@ class Settings {
     'deliveryPerOrder': deliveryPerOrder,
     'electricityPerPack': electricityPerPack,
     'labourAvg': labourAvg,
+    'notifyLowStock': notifyLowStock,
+    'notifyOrders': notifyOrders,
+    'notifyPayments': notifyPayments,
+    'notifyDelivery': notifyDelivery,
   };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -324,6 +335,10 @@ class Settings {
     s.electricityPerPack =
         (j['electricityPerPack'] as num?)?.toDouble() ?? s.electricityPerPack;
     s.labourAvg = (j['labourAvg'] as num?)?.toDouble() ?? s.labourAvg;
+    s.notifyLowStock = j['notifyLowStock'] as bool? ?? s.notifyLowStock;
+    s.notifyOrders = j['notifyOrders'] as bool? ?? s.notifyOrders;
+    s.notifyPayments = j['notifyPayments'] as bool? ?? s.notifyPayments;
+    s.notifyDelivery = j['notifyDelivery'] as bool? ?? s.notifyDelivery;
     return s;
   }
 }

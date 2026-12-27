@@ -22,6 +22,13 @@ class ProductImageStore extends ChangeNotifier {
   static String heroKey = 'hero';
   static String recipeKey(String id) => 'recipe_$id';
 
+  /// مفتاح صورة عبوة — كل الأصناف (وصفة وعبوة) تُدار يدوياً من المعرض
+  /// (اعتماد حمزة 2026-12-27: توسيع آلية الصور لتغطي كل صنف).
+  static String packageKey(String id) => 'package_$id';
+
+  /// مفتاح صورة عميل.
+  static String customerKey(String id) => 'customer_$id';
+
   Future<File> _indexFile() async {
     final dir = await getApplicationDocumentsDirectory();
     return File('${dir.path}/product_images.json');

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import 'models.dart';
+import 'notifications.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -219,6 +220,15 @@ Future<void> showOrderForm(BuildContext context, AppStore store) {
                             paid: _parseNum(paidCtrl.text),
                             deliveryCost: _parseNum(deliveryCtrl.text),
                             source: 'manual',
+                          );
+                          // إشعار جهاز: طلب جديد (اعتماد حمزة — إشعارات
+                          // على كل شيء). بلا تهيئة (اختبار/ويب): no-op.
+                          final custName =
+                              store.customerById(customerId)?.name ?? 'عميل';
+                          NotificationService.instance.notifyNewOrder(
+                            custName,
+                            '${store.recipeById(recipeId).name} × '
+                            '${_parseQty(qtyCtrl.text)}',
                           );
                           if (context.mounted) {
                             final low = store.lowStock;

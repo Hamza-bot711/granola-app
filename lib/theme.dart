@@ -89,15 +89,16 @@ ThemeData habbaTheme() {
         fontSize: 17,
       ),
       bodyLarge: cairo.bodyLarge?.copyWith(
-        fontWeight: FontWeight.w800,
+        // تسلسل طباعي (موكأب f0): نص الجسم w600–700، العناوين w800–900.
+        fontWeight: FontWeight.w700,
         fontSize: 16,
       ),
       bodyMedium: cairo.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         fontSize: 15,
       ),
       labelLarge: cairo.labelLarge?.copyWith(
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w800,
         fontSize: 15,
       ),
     ),
