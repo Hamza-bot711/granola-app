@@ -1,13 +1,13 @@
 // شاشات التطبيق — حَبّة، عربي RTL، أرقام بالريال اليمني.
 // التصميم: ألوان الهوية فقط (كريمي/أخضر داكن/ذهبي)، Cairo Bold،
- // بطاقات زجاجية، أيقونات Phosphor، حركات flutter_animate.
+ // بطاقات زجاجية، أيقونات Hugeicons، حركات flutter_animate.
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:getwidget/getwidget.dart';
 import 'package:lottie/lottie.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'calculator.dart';
 import 'models.dart';
@@ -119,7 +119,7 @@ class HomeScreen extends StatelessWidget {
                     style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900))));
           },
           text: 'اطلب الآن — عرض 4 نكهات + 4 كوكيز بـ 7,000 ريال',
-          icon: const Icon(PhosphorIconsBold.shoppingBag, color: HabbaColors.green),
+          icon: const HugeIcon(icon: HugeIcons.strokeRoundedShoppingBag01, color: HabbaColors.green),
           color: HabbaColors.gold,
           textColor: HabbaColors.green,
           shape: GFButtonShape.pills,
@@ -134,7 +134,7 @@ class HomeScreen extends StatelessWidget {
         else
           ...rems.asMap().entries.map((e) => HabbaWhiteCard(
               child: ListTile(
-                  leading: const Icon(PhosphorIconsBold.bellRinging,
+                  leading: const HugeIcon(icon: HugeIcons.strokeRoundedBellRing,
                       color: HabbaColors.gold, size: 28),
                   title: Text(e.value,
                       style: const TextStyle(
@@ -183,7 +183,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
-                icon: const Icon(PhosphorIconsBold.minusCircle, size: 38, color: HabbaColors.gold),
+                icon: const HugeIcon(icon: HugeIcons.strokeRoundedMinusSignCircle, size: 38, color: HabbaColors.gold),
                 onPressed: oats > 1
                     ? () => setState(() => oats -= 1)
                     : null),
@@ -191,7 +191,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 style:
                     const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             IconButton(
-                icon: const Icon(PhosphorIconsBold.plusCircle, size: 38, color: HabbaColors.green),
+                icon: const HugeIcon(icon: HugeIcons.strokeRoundedPlusSignCircle, size: 38, color: HabbaColors.green),
                 onPressed: () => setState(() => oats += 1)),
           ],
         ),
@@ -301,7 +301,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
               recipe: r, oatsGrams: 50, prices: widget.store.currentPrices);
           return HabbaWhiteCard(
             child: ListTile(
-              leading: const Icon(PhosphorIconsBold.cookingPot,
+              leading: const HugeIcon(icon: HugeIcons.strokeRoundedCookingPot,
                   color: HabbaColors.gold, size: 30),
               title: Text(r.name,
                   style: const TextStyle(
@@ -491,7 +491,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     'بيع ${fmtInt(o.sellTotal)} — مدفوع ${fmtInt(o.paid)} — '
                     'باقي ${fmtInt(o.remaining)} — ${o.status.label}'),
                 trailing: IconButton(
-                  icon: const Icon(PhosphorIconsBold.checkCircle,
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedCheckmarkCircle01,
                       color: HabbaColors.green, size: 28),
                   tooltip: 'تم التوصيل',
                   onPressed: () => setState(
@@ -551,7 +551,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 subtitle: Text(
                     'سعر الجرام: ${fmt(i.pricePerGram)} ريال — المخزون: ${fmt(i.stock, 0)} ${i.unit}'),
                 trailing: i.stock <= i.minStock
-                    ? const Icon(PhosphorIconsBold.warningCircle,
+                    ? const HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle,
                         color: Colors.red, size: 28)
                     : null,
               ),

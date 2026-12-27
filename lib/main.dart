@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'screens.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -108,27 +108,27 @@ class _HabbaAppState extends State<HabbaApp> {
             // الطلبات، المخزون، التقارير، الإعدادات يساراً.
             items: const [
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.house), label: 'الرئيسية'),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedHome01), label: 'الرئيسية'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.calculator),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCalculator01),
                   label: 'الحاسبة'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.cookingPot),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCookingPot),
                   label: 'الوصفات'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.package), label: 'العبوات'),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedPackage01), label: 'العبوات'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.users), label: 'العملاء'),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedUserMultiple), label: 'العملاء'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.receipt), label: 'الطلبات'),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedReceipt), label: 'الطلبات'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.warehouse),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedWarehouse),
                   label: 'المخزون'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.chartBar),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedBarChart),
                   label: 'التقارير'),
               BottomNavigationBarItem(
-                  icon: Icon(PhosphorIconsBold.gear), label: 'الإعدادات'),
+                  icon: HugeIcon(icon: HugeIcons.strokeRoundedSettings01), label: 'الإعدادات'),
             ],
           ),
         ),
