@@ -95,7 +95,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             fontSize: 16,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 6),
                         Text(
                           '${widget.store.packageById(o.packageId).name} × ${o.qty} — '
                           'بيع ${fmtInt(o.sellTotal)} — مدفوع ${fmtInt(o.paid)} — '
@@ -386,13 +386,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'الأوردرات من واتساب: حوّل رسالة الأوردر إلى Muse في واتساب، '
-          'وهو يقيّدها ويرفعها إلى Appwrite، والتطبيق ينزّلها بالمزامنة.',
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontWeight: FontWeight.w600,
-            color: HabbaColors.muted,
+        Container(
+          margin: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: HabbaColors.green.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: HabbaColors.border),
+          ),
+          child: const Text(
+            'الأوردرات من واتساب: حوّل رسالة الأوردر إلى Muse في واتساب، '
+            'وهو يقيّدها ويرفعها إلى Appwrite، والتطبيق ينزّلها بالمزامنة.',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontWeight: FontWeight.w600,
+              height: 1.5,
+              color: HabbaColors.muted,
+            ),
           ),
         ),
       ],

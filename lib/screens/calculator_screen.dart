@@ -1,5 +1,6 @@
-// الحاسبة — إدخال مباشر + اختيارات جاهزة + تفصيل تكلفة كل مكوّن
-// بصري (أشرطة نسبية) + بطاقة ربح صافي (موكأب f2 المعتمد).
+// الحاسبة — اختيار الصنف + كمية الدفعة (أي مكوّن أساس) + مكونات أساس
+// قابلة للإخفاء بسهم + سعر بيع قابل للتعديل + ربح صافي
+// (موكأب f2 المعتمد + تعديلات حمزة 2026-12-28).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -20,11 +21,18 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   double oats = 50;
   String recipeId = 'plain';
   String packageId = 'round';
+  // المكوّن الأساسي الذي تُقاس به الكمية الآن (افتراضياً الشوفان).
+  String driverId = 'oats';
+  // مكونات الأساس مخفية افتراضياً — سهم للإظهار/الإخفاء.
+  bool baseExpanded = false;
+
   late final TextEditingController oatsCtrl = TextEditingController(
     text: oats.toStringAsFixed(0),
   );
-
-  static const _presets = [50.0, 100.0, 250.0, 500.0];
+  // سعر البيع قابل للتعديل — يبدأ بسعر العبوة الافتراضي.
+  late final TextEditingController sellPriceCtrl = TextEditingController(
+    text: widget.store.packageById(packageId).sellPrice.toStringAsFixed(0),
+  );
 
   void _setOats(double v) {
     setState(() {
@@ -36,39 +44,58 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   @override
   void dispose() {
     oatsCtrl.dispose();
+    sellPriceCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final recipe = widget.store.recipeById(recipeId);
+    // المكوّن المُحرِّك: الكمية التي يدخلها المستخدم تُقاس به.
+    final driver = baseIngredients.firstWhere(
+      (b) => b.id == driverId,
+      orElse: () => baseIngredients.first,
+    );
+    // مكافئ الشوفان: factor = الكمية / refGrams للمحرِّك، ثم نمرّر
+    // (factor × 50) لـ calculateBatch ليبقى المنطق النقي كما هو.
+    final equivalentOats = (oats / driver.refGrams) * 50;
     final calc = calculateBatch(
       recipe: recipe,
-      oatsGrams: oats,
+      oatsGrams: equivalentOats,
       prices: widget.store.currentPrices,
     );
     final pkg = widget.store.packageById(packageId);
     final pack = packCost(calc.pricePerGram, pkg);
-    final profit = netProfitPerPack(
-      pricePerGram: calc.pricePerGram,
-      pkg: pkg,
-      settings: widget.store.settings,
-    );
+    // سعر البيع — القيمة المعدّلة يدوياً أو سعر العبوة الافتراضي.
+    final sellPrice =
+        double.tryParse(sellPriceCtrl.text.trim()) ?? pkg.sellPrice;
+    final profit = sellPrice -
+        pack -
+        widget.store.settings.stickerCost -
+        widget.store.settings.packagingExtra -
+        widget.store.settings.deliveryPerOrder -
+        widget.store.settings.electricityPerPack -
+        widget.store.settings.labourAvg;
 
-    // الأشرطة النسبية: أعرض تكاليف كل المكوّنات معاً لحساب النسب.
+    // اختيارات جاهزة حسب المكوّن المختار (نسب من مرجعه).
+    final presets = <double>[
+      driver.refGrams,
+      driver.refGrams * 2,
+      driver.refGrams * 5,
+      driver.refGrams * 10,
+    ];
+
+    // الأشرطة النسبية: تكاليف كل المكوّنات معاً لحساب النسب.
     final allCosts = <String, double>{
       for (final b in baseIngredients) b.id: calc.costs[b.id] ?? 0,
       'oil': calc.costs['oil'] ?? 0,
     };
-    final maxCost = allCosts.values.fold(
-      0.0,
-      (m, c) => c > m ? c : m,
-    );
+    final maxCost = allCosts.values.fold(0.0, (m, c) => c > m ? c : m);
 
     Widget costRow(String name, double grams, String unit, double cost) {
       final fraction = maxCost > 0 ? (cost / maxCost).clamp(0.0, 1.0) : 0.0;
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -80,7 +107,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 14,
-                    fontWeight: FontWeight.w600, // نص جسم
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
                   ),
                 ),
                 Text(
@@ -94,8 +122,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 3),
-            // الشريط النسبي — تكلفة المكوّن مقارنةً بالأغلى.
+            const SizedBox(height: 4),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: TweenAnimationBuilder<double>(
@@ -106,9 +133,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   value: v,
                   minHeight: 7,
                   backgroundColor: HabbaColors.border,
-                  valueColor: const AlwaysStoppedAnimation(
-                    HabbaColors.gold,
-                  ),
+                  valueColor: const AlwaysStoppedAnimation(HabbaColors.gold),
                 ),
               ),
             ),
@@ -117,131 +142,273 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       );
     }
 
+    // تنسيق حقل نص موحّد (محدَّد بحدود الهوية).
+    InputDecoration fieldDeco({String? label, String? hint}) =>
+        InputDecoration(
+          labelText: label,
+          helperText: hint,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: HabbaColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: HabbaColors.border),
+          ),
+        );
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         sectionTitle('الحاسبة — الأساس 200غ افتراضياً'),
         const Text(
-          'زيادة أو نقصان الشوفان بالجرام تزيد/تنقص كل المكونات بنفس النسبة، '
-          'وليس جراماً متساوياً لكل مكون.',
+          'اختر الصنف، ثم اكتب كمية أي مكوّن أساس بالجرام وتُحسب كل '
+          'المكونات بنفس النسبة تلقائياً — وليس جراماً متساوياً لكل مكوّن.',
           style: TextStyle(
             fontFamily: 'Cairo',
             fontWeight: FontWeight.w600,
+            height: 1.5,
             color: HabbaColors.muted,
           ),
         ),
-        TextField(
-          controller: oatsCtrl,
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-          ],
-          decoration: const InputDecoration(
-            labelText: 'إدخال مباشر — جرامات الشوفان',
-            helperText: 'اكتب أي كمية بالجرام وتُحسب كل المكونات فوراً',
+        const SizedBox(height: 14),
+        // ---- اختيار الصنف (الوصفة) — بطاقة بارزة في الأعلى ----
+        HabbaWhiteCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedCookingPot,
+                    color: HabbaColors.gold,
+                    size: 22,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'اختر الصنف الذي تريد حسابه',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              DropdownButton<String>(
+                value: recipeId,
+                isExpanded: true,
+                items: widget.store.recipes
+                    .map(
+                      (r) => DropdownMenuItem(
+                        value: r.id,
+                        child: Text(
+                          r.name + (r.isPlaceholder ? ' (قيد التحديد)' : ''),
+                          style: const TextStyle(fontFamily: 'Cairo'),
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) => setState(() => recipeId = v!),
+              ),
+            ],
           ),
-          onChanged: (v) {
-            final parsed = double.tryParse(v.trim());
-            if (parsed != null && parsed > 0) {
-              setState(() => oats = parsed);
-            }
-          },
         ),
-        const SizedBox(height: 10),
-        // اختيارات جاهزة (موكأب f2).
-        Wrap(
-          spacing: 8,
-          children: _presets.map((g) {
-            final sel = oats == g;
-            return ChoiceChip(
-              label: Text(
-                '${g.toStringAsFixed(0)} غ',
+        const SizedBox(height: 14),
+        // ---- حجم الدفعة + اختيار المكوّن المُحرِّك ----
+        HabbaWhiteCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'حجم الدفعة',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButton<String>(
+                value: driverId,
+                isExpanded: true,
+                items: baseIngredients
+                    .map(
+                      (b) => DropdownMenuItem(
+                        value: b.id,
+                        child: Text(
+                          '${b.name} — ${fmt(b.refGrams, 0)} غ',
+                          style: const TextStyle(fontFamily: 'Cairo'),
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  final b = baseIngredients.firstWhere(
+                    (x) => x.id == v,
+                    orElse: () => baseIngredients.first,
+                  );
+                  setState(() {
+                    driverId = v;
+                    oats = b.refGrams; // أعد الكمية لمرجع المحرِّك (factor=1).
+                    oatsCtrl.text = oats.toStringAsFixed(0);
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: oatsCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                decoration: fieldDeco(
+                  label: 'إدخال مباشر — جرامات ${driver.name}',
+                  hint: 'اكتب أي كمية بالجرام وتُحسب كل المكونات فوراً',
+                ),
+                onChanged: (v) {
+                  final parsed = double.tryParse(v.trim());
+                  if (parsed != null && parsed > 0) {
+                    setState(() => oats = parsed);
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: presets.map((g) {
+                  final sel = oats == g;
+                  return ChoiceChip(
+                    label: Text(
+                      '${g.toStringAsFixed(0)} غ',
+                      style: const TextStyle(fontFamily: 'Cairo'),
+                    ),
+                    selected: sel,
+                    selectedColor: HabbaColors.gold,
+                    onSelected: (_) => _setOats(g),
+                  );
+                }).toList(),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedMinusSignCircle,
+                      size: 38,
+                      color: HabbaColors.gold,
+                    ),
+                    onPressed: oats > 1 ? () => _setOats(oats - 1) : null,
+                  ),
+                  Text(
+                    '${oats.toStringAsFixed(0)} غ ${driver.name}',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedPlusSignCircle,
+                      size: 38,
+                      color: HabbaColors.green,
+                    ),
+                    onPressed: () => _setOats(oats + 1),
+                  ),
+                ],
+              ),
+              Slider(
+                value: oats.clamp(10, 500),
+                min: 10,
+                max: 500,
+                divisions: 490,
+                label: oats.toStringAsFixed(0),
+                onChanged: (v) => _setOats(v.roundToDouble()),
+              ),
+              Text(
+                'عامل التكبير: ${fmt(calc.factor, 3)}',
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'Cairo',
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
+                  color: HabbaColors.muted,
                 ),
               ),
-              selected: sel,
-              selectedColor: HabbaColors.gold,
-              onSelected: (_) => _setOats(g),
-            );
-          }).toList(),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              icon: const HugeIcon(
-                icon: HugeIcons.strokeRoundedMinusSignCircle,
-                size: 38,
-                color: HabbaColors.gold,
-              ),
-              onPressed: oats > 1 ? () => _setOats(oats - 1) : null,
-            ),
-            Text(
-              '${oats.toStringAsFixed(0)} غ شوفان',
-              style: const TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            IconButton(
-              icon: const HugeIcon(
-                icon: HugeIcons.strokeRoundedPlusSignCircle,
-                size: 38,
-                color: HabbaColors.green,
-              ),
-              onPressed: () => _setOats(oats + 1),
-            ),
-          ],
-        ),
-        Slider(
-          value: oats.clamp(10, 500),
-          min: 10,
-          max: 500,
-          divisions: 490,
-          label: oats.toStringAsFixed(0),
-          onChanged: (v) => _setOats(v.roundToDouble()),
-        ),
-        Text(
-          'عامل التكبير: ${fmt(calc.factor, 3)}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontFamily: 'Cairo',
-            fontWeight: FontWeight.w600,
-            color: HabbaColors.muted,
+            ],
           ),
         ),
-        sectionTitle('الوصفة'),
-        DropdownButton<String>(
-          value: recipeId,
-          isExpanded: true,
-          items: widget.store.recipes
-              .map(
-                (r) => DropdownMenuItem(
-                  value: r.id,
-                  child: Text(
-                    r.name + (r.isPlaceholder ? ' (قيد التحديد)' : ''),
-                  ),
+        const SizedBox(height: 14),
+        // ---- مكونات الأساس — قابلة للإخفاء بسهم ----
+        HabbaWhiteCard(
+          child: Column(
+            children: [
+              InkWell(
+                onTap: () => setState(() => baseExpanded = !baseExpanded),
+                borderRadius: BorderRadius.circular(12),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'مكونات الأساس — تفصيل التكلفة',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: baseExpanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOut,
+                      child: const Icon(
+                        Icons.keyboard_arrow_down,
+                        color: HabbaColors.green,
+                        size: 26,
+                      ),
+                    ),
+                  ],
                 ),
-              )
-              .toList(),
-          onChanged: (v) => setState(() => recipeId = v!),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: baseExpanded
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Column(
+                          children: [
+                            ...baseIngredients.asMap().entries.map((e) {
+                              final b = e.value;
+                              return costRow(
+                                b.name,
+                                calc.grams[b.id] ?? 0,
+                                'غ',
+                                calc.costs[b.id] ?? 0,
+                              ).stagger(e.key);
+                            }),
+                            costRow('زيت جوز هند', calc.grams['oil'] ?? 0, 'مل', calc.costs['oil'] ?? 0),
+                            const Divider(height: 18),
+                            infoRow('تكلفة الأساس + الزيت', '${fmtInt(calc.baseCost)} ريال'),
+                            infoRow('تكلفة النكهة', '${fmtInt(calc.flavourCost)} ريال'),
+                            infoRow('التكلفة الكلية', '${fmtInt(calc.totalCost)} ريال'),
+                            infoRow('الوزن النهائي', '${fmt(calc.finalWeight, 1)} غ'),
+                            infoRow('سعر الجرام', '${fmt(calc.pricePerGram)} ريال'),
+                          ],
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
         ),
-        sectionTitle('مكونات الأساس — تفصيل التكلفة'),
-        ...baseIngredients.asMap().entries.map((e) {
-          final b = e.value;
-          return costRow(b.name, calc.grams[b.id] ?? 0, 'غ', calc.costs[b.id] ?? 0)
-              .stagger(e.key);
-        }),
-        costRow('زيت جوز هند', calc.grams['oil'] ?? 0, 'مل', calc.costs['oil'] ?? 0),
-        const Divider(),
-        infoRow('تكلفة الأساس + الزيت', '${fmtInt(calc.baseCost)} ريال'),
-        infoRow('تكلفة النكهة', '${fmtInt(calc.flavourCost)} ريال'),
-        infoRow('التكلفة الكلية', '${fmtInt(calc.totalCost)} ريال'),
-        infoRow('الوزن النهائي', '${fmt(calc.finalWeight, 1)} غ'),
-        infoRow('سعر الجرام', '${fmt(calc.pricePerGram)} ريال'),
+        const SizedBox(height: 14),
+        // ---- العبوة والربح ----
         sectionTitle('العبوة والربح'),
         DropdownButton<String>(
           value: packageId,
@@ -250,15 +417,76 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               .map(
                 (p) => DropdownMenuItem(
                   value: p.id,
-                  child: Text('${p.name} — ${fmt(p.capacityGrams, 0)}غ'),
+                  child: Text(
+                    '${p.name} — ${fmt(p.capacityGrams, 0)}غ',
+                    style: const TextStyle(fontFamily: 'Cairo'),
+                  ),
                 ),
               )
               .toList(),
-          onChanged: (v) => setState(() => packageId = v!),
+          onChanged: (v) {
+            if (v == null) return;
+            final p = widget.store.packageById(v);
+            setState(() {
+              packageId = v;
+              sellPriceCtrl.text = p.sellPrice.toStringAsFixed(0);
+            });
+          },
         ),
+        const SizedBox(height: 10),
         infoRow('تكلفة العبوة (مكونات + عبوة)', '${fmtInt(pack)} ريال'),
-        infoRow('سعر البيع', '${fmtInt(pkg.sellPrice)} ريال'),
-        // بطاقة ربح صافي (موكأب f2) — داكنة بلون الهوية.
+        // سعر البيع — قابل للتعديل.
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'سعر البيع (قابل للتعديل)',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 120,
+                child: TextField(
+                  controller: sellPriceCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  ],
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: fmtInt(pkg.sellPrice),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: HabbaColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: HabbaColors.border),
+                    ),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'ريال',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        // بطاقة ربح صافي — داكنة بلون الهوية.
         Container(
           margin: const EdgeInsets.only(top: 10),
           padding: const EdgeInsets.all(16),
@@ -297,7 +525,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                       ),
                     ),
                     Text(
-                      'سعر البيع ${fmtInt(pkg.sellPrice)} — التكلفة ${fmtInt(pack)}',
+                      'سعر البيع ${fmtInt(sellPrice)} — التكلفة ${fmtInt(pack)}',
                       style: const TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 11.5,
@@ -312,12 +540,16 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           ),
         ).stagger(7),
         if (profit < 0)
-          const Text(
-            'تنبيه: هذه العبوة تخسر بهذا السعر — راجع سعر البيع.',
-            style: TextStyle(
-              fontFamily: 'Cairo',
-              color: Colors.red,
-              fontWeight: FontWeight.w700,
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'تنبيه: هذه العبوة تخسر بهذا السعر — راجع سعر البيع.',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                color: Colors.red,
+                fontWeight: FontWeight.w700,
+                height: 1.4,
+              ),
             ),
           ),
       ],

@@ -46,8 +46,12 @@ void main() {
   });
 
   tearDownAll(() async {
-    await Hive.deleteFromDisk();
-    if (tmpDir.existsSync()) tmpDir.deleteSync(recursive: true);
+    try {
+      await Hive.deleteFromDisk();
+      if (tmpDir.existsSync()) tmpDir.deleteSync(recursive: true);
+    } catch (_) {
+      // قفل ملف عابر على ويندوز بعد إغلاق Hive — التنظيف غير حرج.
+    }
   });
 
   AppStore seededStore() {

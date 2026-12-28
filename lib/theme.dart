@@ -48,6 +48,62 @@ abstract class HabbaStatusTokens {
 /// خط Cairo Bold مضمّن كأصل في التطبيق (assets/fonts/Cairo-Bold.ttf)،
 /// و google_fonts مضبوط على عدم التحميل من الإنترنت، فيرجع لنفس عائلة
 /// Cairo المضمّنة — فلا يعتمد العرض على جوال المستخدم ولا على الشبكة.
+/// سلّم الطباعي الموحّد — مقاسات وارتفاعات أسطر ثابتة لكل النصوص.
+/// تعديل حمزة 2026-12-28: ضبط النصوص حتى لا تكون محشورة — كل نص له مقاس
+/// وارتفاع سطر واضح بدل الأنماط المتفرقة داخل الشاشات.
+abstract class HabbaTextStyles {
+  static const String _font = 'Cairo';
+
+  /// رقم/قيمة مالية بارزة (نتيجة الحاسبة، إجمالي الطلب).
+  static const TextStyle money = TextStyle(
+    fontFamily: _font,
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+    height: 1.3,
+  );
+
+  /// عنوان كبير (اسم التطبيق، رقم رئيسي في لوحة التحكم).
+  static const TextStyle display = TextStyle(
+    fontFamily: _font,
+    fontSize: 26,
+    fontWeight: FontWeight.w800,
+    height: 1.35,
+  );
+
+  /// عنوان شاشة.
+  static const TextStyle title = TextStyle(
+    fontFamily: _font,
+    fontSize: 20,
+    fontWeight: FontWeight.w800,
+    height: 1.4,
+  );
+
+  /// عنوان بطاقة أو قسم.
+  static const TextStyle heading = TextStyle(
+    fontFamily: _font,
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    height: 1.5,
+  );
+
+  /// نص أساسي (أسماء، صفوف معلومات).
+  static const TextStyle body = TextStyle(
+    fontFamily: _font,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.6,
+  );
+
+  /// نص ثانوي / وصف / ملاحظة.
+  static const TextStyle caption = TextStyle(
+    fontFamily: _font,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    height: 1.6,
+    color: HabbaColors.muted,
+  );
+}
+
 ThemeData habbaTheme() {
   final base = FlexColorScheme.light(
     colors: const FlexSchemeColor(

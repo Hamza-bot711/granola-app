@@ -22,7 +22,7 @@ Widget sectionTitle(String t) => Padding(
 );
 
 Widget infoRow(String label, String value) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 8),
   child: Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [

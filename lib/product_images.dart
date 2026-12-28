@@ -1,8 +1,7 @@
-// صور المنتجات القابلة للتغيير من داخل التطبيق.
-// يختار حمزة صورة من معرض الجوال (image_picker)، تُنسخ إلى مجلد
-// مستندات التطبيق وتُحفظ خريطة المفتاح ← المسار في ملف JSON محلي،
-// فتبقى الصورة بعد إغلاق التطبيق، وتعمل دون إنترنت.
-// لاحقاً: نفس المفاتيح (hero / recipe_<id>) تُرفع إلى Appwrite للمزامنة.
+// صور المنتجات القابلة للتغيير من داخل التطبيق — دعم صور متعددة لكل صنف.
+// تُختار يدوياً من المعرض وتُحفظ محلياً (getApplicationDocumentsDirectory)
+// لتعمل offline. الفهرس product_images.json يدعم الصيغتين: نص واحد (قديم)
+// أو قائمة مسارات (جديد — سلايدات الوصفات).
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,18 +14,16 @@ class ProductImageStore extends ChangeNotifier {
   ProductImageStore._();
   static final ProductImageStore instance = ProductImageStore._();
 
-  final Map<String, String> _paths = {};
-  final Map<String, Uint8List> _bytes = {};
+  // مفتاح ← قائمة مسارات (صور متعددة).
+  final Map<String, List<String>> _paths = {};
+  // مفتاح ← قائمة بايتات محمّلة.
+  final Map<String, List<Uint8List>> _bytes = {};
   bool _loaded = false;
 
+  // المفاتيح — تعتمد على معرّف الصنف.
   static String heroKey = 'hero';
   static String recipeKey(String id) => 'recipe_$id';
-
-  /// مفتاح صورة عبوة — كل الأصناف (وصفة وعبوة) تُدار يدوياً من المعرض
-  /// (اعتماد حمزة 2026-12-27: توسيع آلية الصور لتغطي كل صنف).
   static String packageKey(String id) => 'package_$id';
-
-  /// مفتاح صورة عميل.
   static String customerKey(String id) => 'customer_$id';
 
   Future<File> _indexFile() async {
@@ -49,11 +46,28 @@ class ProductImageStore extends ChangeNotifier {
       if (!await f.exists()) return;
       final map = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       for (final e in map.entries) {
-        final p = e.value as String;
-        final file = File(p);
-        if (await file.exists()) {
-          _paths[e.key] = p;
-          _bytes[e.key] = await file.readAsBytes();
+        // يدعم الصيغتين: نص واحد (أثر قديم) أو قائمة مسارات (صور متعددة).
+        final v = e.value;
+        final List<String> plist;
+        if (v is String) {
+          plist = [v];
+        } else if (v is List) {
+          plist = v.map((x) => x.toString()).toList();
+        } else {
+          plist = <String>[];
+        }
+        final valid = <String>[];
+        final loaded = <Uint8List>[];
+        for (final p in plist) {
+          final file = File(p);
+          if (await file.exists()) {
+            valid.add(p);
+            loaded.add(await file.readAsBytes());
+          }
+        }
+        if (valid.isNotEmpty) {
+          _paths[e.key] = valid;
+          _bytes[e.key] = loaded;
         }
       }
     } catch (_) {
@@ -61,12 +75,52 @@ class ProductImageStore extends ChangeNotifier {
     }
   }
 
-  Uint8List? bytesFor(String key) => _bytes[key];
+  /// كل صور المفتاح [key] (للسلايدات).
+  List<Uint8List> imagesFor(String key) => _bytes[key] ?? const [];
 
-  bool hasCustom(String key) => _bytes.containsKey(key);
+  bool hasImages(String key) => (_bytes[key]?.isNotEmpty) ?? false;
 
-  /// Pick from the phone gallery and save under [key]. Returns false if
-  /// the user cancelled or saving failed.
+  /// أول صورة فقط (للتوافق مع الواجهات القديمة التي تعرض صورة واحدة).
+  Uint8List? bytesFor(String key) {
+    final l = _bytes[key];
+    return (l == null || l.isEmpty) ? null : l.first;
+  }
+
+  bool hasCustom(String key) => (_bytes[key]?.isNotEmpty) ?? false;
+
+  /// اختيار صور متعددة من المعرض وإضافتها إلى [key] (سلايدات الوصفات).
+  Future<bool> pickMultiAndSave(String key) async {
+    try {
+      final picked = await ImagePicker().pickMultiImage(
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (picked.isEmpty) return false;
+      final dir = await _imagesDir();
+      final paths = _paths.putIfAbsent(key, () => <String>[]);
+      final bytes = _bytes.putIfAbsent(key, () => <Uint8List>[]);
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      for (var i = 0; i < picked.length; i++) {
+        final b = await picked[i].readAsBytes();
+        final ext = picked[i].path.split('.').last.toLowerCase();
+        final safeExt =
+            (ext == 'png' || ext == 'jpg' || ext == 'jpeg') ? ext : 'jpg';
+        // اسم فريد: مفتاح + طابع زمني + فهرس — لتفادي التصادم.
+        final fname = '${key}_$stamp`_$i.$safeExt';
+        final file = File('${dir.path}/$fname');
+        await file.writeAsBytes(b);
+        paths.add(file.path);
+        bytes.add(b);
+      }
+      await _persistIndex();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// اختيار صورة واحدة واستبدال كل صور [key] — للتوافق مع الواجهات القديمة.
   Future<bool> pickAndSave(String key) async {
     try {
       final picked = await ImagePicker().pickImage(
@@ -76,20 +130,15 @@ class ProductImageStore extends ChangeNotifier {
       );
       if (picked == null) return false;
       final bytes = await picked.readAsBytes();
-      _bytes[key] = bytes;
-      try {
-        final dir = await _imagesDir();
-        final ext = picked.path.split('.').last.toLowerCase();
-        final safeExt = (ext == 'png' || ext == 'jpg' || ext == 'jpeg')
-            ? ext
-            : 'jpg';
-        final file = File('${dir.path}/$key.$safeExt');
-        await file.writeAsBytes(bytes);
-        _paths[key] = file.path;
-        await (await _indexFile()).writeAsString(jsonEncode(_paths));
-      } catch (_) {
-        // Storage unavailable (e.g. web/test): image stays in memory.
-      }
+      final dir = await _imagesDir();
+      final ext = picked.path.split('.').last.toLowerCase();
+      final safeExt =
+          (ext == 'png' || ext == 'jpg' || ext == 'jpeg') ? ext : 'jpg';
+      final file = File('${dir.path}/$key.$safeExt');
+      await file.writeAsBytes(bytes);
+      _bytes[key] = [bytes];
+      _paths[key] = [file.path];
+      await _persistIndex();
       notifyListeners();
       return true;
     } catch (_) {
@@ -97,7 +146,18 @@ class ProductImageStore extends ChangeNotifier {
     }
   }
 
-  /// Widget showing the custom image for [key], or [fallback] if none.
+  Future<void> _persistIndex() async {
+    try {
+      // صورة واحدة ← نص (توافق قديم)؛ أكثر ← قائمة.
+      final out = <String, dynamic>{};
+      for (final e in _paths.entries) {
+        out[e.key] = e.value.length == 1 ? e.value.first : e.value;
+      }
+      await (await _indexFile()).writeAsString(jsonEncode(out));
+    } catch (_) {}
+  }
+
+  /// Widget يعرض أول صورة لـ [key]، أو [fallback] عند غيابها.
   Widget imageFor(
     String key,
     Widget fallback, {
@@ -105,7 +165,7 @@ class ProductImageStore extends ChangeNotifier {
     double? height,
     BoxFit fit = BoxFit.cover,
   }) {
-    final b = _bytes[key];
+    final b = bytesFor(key);
     if (b != null) {
       return Image.memory(
         b,
