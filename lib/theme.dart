@@ -178,6 +178,101 @@ ThemeData habbaTheme() {
   );
 }
 
+/// ValueNotifier لعرض الوضع — يقرؤه main.dart ويبدّله الإعدادات.
+/// يُحفظ في Hive box ‏'habba_prefs' (مفتاح 'themeMode').
+final ValueNotifier<ThemeMode> habbaThemeMode =
+    ValueNotifier(ThemeMode.light);
+
+/// الوضع الليلي — نفس الهوية (ذهبي/أخضر) على أسطح داكنة.
+ThemeData habbaDarkTheme() {
+  const darkScaffold = Color(0xFF141A10);
+  const darkCard = Color(0xFF1E2618);
+  const darkBorder = Color(0xFF2F3A28);
+  const darkInk = Color(0xFFF0EDE4);
+
+  final base = FlexColorScheme.dark(
+    colors: const FlexSchemeColor(
+      primary: HabbaColors.gold,
+      primaryContainer: HabbaColors.greenSoft,
+      secondary: HabbaColors.goldLight,
+      secondaryContainer: HabbaColors.gold,
+      tertiary: HabbaColors.green,
+      appBarColor: HabbaColors.greenDark,
+    ),
+    fontFamily: 'Cairo',
+    surfaceMode: FlexSurfaceMode.highScaffoldLowSurface,
+    blendLevel: 4,
+    appBarStyle: FlexAppBarStyle.primary,
+    useMaterial3: true,
+  ).toTheme;
+  final cairo = GoogleFonts.cairoTextTheme(base.textTheme).apply(
+    fontFamily: 'Cairo',
+    bodyColor: darkInk,
+    displayColor: darkInk,
+  );
+  return base.copyWith(
+    scaffoldBackgroundColor: darkScaffold,
+    textTheme: cairo.copyWith(
+      displayLarge: cairo.displayLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 32),
+      displayMedium: cairo.displayMedium?.copyWith(fontWeight: FontWeight.w900, fontSize: 26),
+      titleLarge: cairo.titleLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 20),
+      titleMedium: cairo.titleMedium?.copyWith(fontWeight: FontWeight.w900, fontSize: 17),
+      bodyLarge: cairo.bodyLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 16),
+      bodyMedium: cairo.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+      labelLarge: cairo.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 15),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: HabbaColors.greenDark,
+      foregroundColor: HabbaColors.cream,
+      centerTitle: true,
+      elevation: 0,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.w900,
+        fontSize: 20,
+        color: HabbaColors.cream,
+      ),
+    ),
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      backgroundColor: Color(0xFF0E1408),
+      selectedItemColor: HabbaColors.gold,
+      unselectedItemColor: Color(0xFF8A9478),
+      selectedLabelStyle: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 11),
+      unselectedLabelStyle: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800, fontSize: 11),
+      type: BottomNavigationBarType.fixed,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: HabbaColors.gold,
+        foregroundColor: HabbaColors.greenDark,
+        textStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 16),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 4,
+        shadowColor: HabbaColors.gold.withValues(alpha: 0.4),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: darkCard,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: darkBorder)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: darkBorder)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: HabbaColors.gold, width: 2)),
+      labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800),
+    ),
+    cardTheme: CardThemeData(
+      color: darkCard,
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.3),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: darkBorder),
+      ),
+    ),
+    dividerColor: darkBorder,
+  );
+}
+
 /// بطاقة فاخرة: زجاج سائل فوق خلفية كريمي، بحدّ ذهبي وظل ناعم.
 class HabbaCard extends StatelessWidget {
   final Widget child;

@@ -66,6 +66,28 @@ class _HabbaAppState extends State<HabbaApp> {
         if (mounted) setState(() => _storeReady = true);
       });
     }
+    // الوضع الليلي: استرجاع التفضيل المحفوظ + الاستماع للتبديل.
+    habbaThemeMode.addListener(_onThemeModeChanged);
+    _loadThemeMode();
+  }
+
+  void _onThemeModeChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadThemeMode() async {
+    try {
+      final box = await Hive.openBox('habba_prefs');
+      final saved = box.get('themeMode') as String?;
+      habbaThemeMode.value =
+          saved == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    habbaThemeMode.removeListener(_onThemeModeChanged);
+    super.dispose();
   }
 
   static const _titles = [
@@ -109,6 +131,8 @@ class _HabbaAppState extends State<HabbaApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: habbaTheme(),
+      darkTheme: habbaDarkTheme(),
+      themeMode: habbaThemeMode.value,
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(

@@ -2,6 +2,7 @@
 // Appwrite + نسخ احتياطي + تذييل الإصدار (موكأب f9 المعتمد).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../calculator.dart';
@@ -274,6 +275,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+
+        // ---- الوضع الليلي ----
+        sectionTitle('المظهر'),
+        HabbaCard(
+          child: SwitchListTile(
+            value: habbaThemeMode.value == ThemeMode.dark,
+            onChanged: (v) {
+              habbaThemeMode.value = v ? ThemeMode.dark : ThemeMode.light;
+              try {
+                Hive.openBox('habba_prefs')
+                    .then((b) => b.put('themeMode', v ? 'dark' : 'light'));
+              } catch (_) {}
+            },
+            activeThumbColor: HabbaColors.gold,
+            title: const Text(
+              'الوضع الليلي',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: const Text(
+              'تبديل بين المظهر الفاتح (كريمي) والداكن — يُحفظ محلياً',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+            contentPadding: EdgeInsets.zero,
           ),
         ),
 
