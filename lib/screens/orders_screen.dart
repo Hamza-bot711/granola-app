@@ -3,6 +3,7 @@
 // كل تبويب قائمة builder كسولة (تمرير سريع) + بطاقة طلب كاملة الحقول:
 // اسم الزبون · الموقع · كم دفع · كم باقي · الوصفة + العبوة × الكمية.
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../calculator.dart';
@@ -98,9 +99,6 @@ class _OrdersTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final orders = _orders;
-    // الحالة الفارغة تعتمد على الطلبات فقط (إصلاح Gemini 1): قائمة
-    // العملاء قد تكون فارغة على تثبيت جديد رغم وجود طلبات مسحوبة —
-    // إخفاؤها خلف «لا عملاء بعد» كان يخفي الطلبات نهائياً.
     final showEmpty = orders.isEmpty;
     // builder كسول: لا يُبنى إلا المرئي + هامش التمرير — تمرير سريع.
     // التذييل (زر طلب جديد + ملاحظة واتساب) هو العنصر الأخير دائماً.
@@ -223,167 +221,216 @@ class _OrderCard extends StatelessWidget {
   final AppStore store;
   final OrderItem order;
 
+  static String? _nonEmpty(String? s) {
+    final t = s?.trim();
+    return (t == null || t.isEmpty) ? null : t;
+  }
+
   @override
   Widget build(BuildContext context) {
     final o = order;
     final c = store.customerById(o.customerId);
+    final recipe = store.recipeByIdOrNull(o.recipeId);
+    final pkg = store.packageByIdOrNull(o.packageId);
+    final customerName = _nonEmpty(c?.name) ?? _nonEmpty(o.customerName) ?? '—';
+    final customerLocation =
+        _nonEmpty(c?.location) ?? _nonEmpty(o.customerLocation) ?? '—';
+    final recipeName = _nonEmpty(recipe?.name) ?? '—';
+    final packageName = _nonEmpty(pkg?.name) ?? '—';
     final late = orderIsLate(o);
     final statusColor = HabbaStatusTokens.statusColor(o.status, isLate: late);
-    // بيانات الزبون: عميل محلي مربوط أولاً، ثم الحقول المضمّنة في صف
-    // Appwrite (أوردر واتساب لزبون جديد)، ثم «—» — بلا أي افتراضي.
-    final customerName = c?.name.trim().isNotEmpty == true
-        ? c!.name.trim()
-        : (o.customerName.trim().isNotEmpty ? o.customerName.trim() : '—');
-    final customerLocation =
-        c?.location.trim().isNotEmpty == true
-            ? c!.location.trim()
-            : (o.customerLocation.trim().isNotEmpty
-                ? o.customerLocation.trim()
-                : '—');
-    // وصفة/عبوة غير معروفة أو غائبة → «—» أبداً، لا أول افتراضية.
-    final recipe = store.recipeByIdOrNull(o.recipeId);
-    final package = store.packageByIdOrNull(o.packageId);
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: c == null
-          ? null
-          : () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => CustomerDetailScreen(store: store, customer: c),
-              ),
-            ),
-      child: Container(
-      margin: const EdgeInsets.only(bottom: 10),
+    final cardBody = DecoratedBox(
       decoration: BoxDecoration(
-        color: HabbaColors.creamCard,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: HabbaColors.border),
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: BorderDirectional(
-            start: BorderSide(color: statusColor, width: 5),
-          ),
+        border: BorderDirectional(
+          start: BorderSide(color: statusColor, width: 5),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 1) اسم الزبون + الوصفة.
-                        Text(
-                          '$customerName — ${recipe?.name ?? '—'}',
-                          style: const TextStyle(
-                            fontFamily: 'Cairo',
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                          ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1) اسم الزبون + الوصفة.
+                      Text(
+                        '$customerName — $recipeName',
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
                         ),
+                      ),
+                      const SizedBox(height: 6),
+                      // 2) الموقع (مقتطف في البطاقة — التفاصيل الكاملة في صفحة العميل).
+                      Text(
+                        'الموقع: $customerLocation',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: HabbaColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      // 5) وش طلبه: العبوة × الكمية + البيع.
+                      Text(
+                        '$packageName × ${o.qty} — '
+                        'بيع ${fmtInt(o.sellTotal)}',
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: HabbaColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      // 3+4) كم دفع وكم باقي له.
+                      Text(
+                        'دفع: ${fmtInt(o.paid)} — باقي: ${fmtInt(o.remaining)}',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: o.remaining > 0
+                              ? HabbaColors.gold
+                              : HabbaColors.green,
+                        ),
+                      ),
+                      if (o.source == 'whatsapp_forward') ...[
                         const SizedBox(height: 6),
-                        // 2) الموقع (عنوان الزبون) — حقل إلزامي في البطاقة.
-                        Text(
-                          'الموقع: $customerLocation',
-                          style: const TextStyle(
-                            fontFamily: 'Cairo',
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                            color: HabbaColors.muted,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        // 5) وش طلبه: العبوة × الكمية + البيع.
-                        Text(
-                          '${package?.name ?? '—'} × ${o.qty} — '
-                          'بيع ${fmtInt(o.sellTotal)}',
-                          style: const TextStyle(
-                            fontFamily: 'Cairo',
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                            color: HabbaColors.muted,
+                          decoration: BoxDecoration(
+                            color: HabbaColors.green.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(999),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        // 3+4) كم دفع وكم باقي له.
-                        Text(
-                          'دفع: ${fmtInt(o.paid)} — باقي: ${fmtInt(o.remaining)}',
-                          style: TextStyle(
-                            fontFamily: 'Cairo',
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
-                            color: o.remaining > 0
-                                ? HabbaColors.gold
-                                : HabbaColors.green,
-                          ),
-                        ),
-                        if (o.source == 'whatsapp_forward') ...[
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: HabbaColors.green.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: const Text(
-                              'عبر واتساب ← Muse',
-                              style: TextStyle(
-                                fontFamily: 'Cairo',
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: HabbaColors.green,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (o.notes.trim().isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            'ملاحظة: ${o.notes.trim()}',
-                            style: const TextStyle(
+                          child: const Text(
+                            'عبر واتساب ← Muse',
+                            style: TextStyle(
                               fontFamily: 'Cairo',
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12.5,
-                              color: HabbaColors.gold,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: HabbaColors.green,
                             ),
                           ),
-                        ],
+                        ),
                       ],
+                      if (o.notes.trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'ملاحظة: ${o.notes.trim()}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
+                            color: HabbaColors.gold,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _statusPill(o),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // إجراء حسب الحالة: جديد → تحويل إلى جاهز؛ جاهز → تأكيد
+            // التوصيل؛ تم التوصيل → عرض الإيصال. + تعديل + دفعة.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                // تعديل طلب قائم (كمية/عميل/وصفة/عبوة/حالة/ملاحظات) —
+                // يشمل طلبات الواتساب المسحوبة من Appwrite.
+                OutlinedButton.icon(
+                  onPressed: () => showOrderForm(context, store, existing: o),
+                  icon: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedPencilEdit01,
+                    color: HabbaColors.green,
+                    size: 20,
+                  ),
+                  label: const Text(
+                    'تعديل',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  _statusPill(o),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // إجراء حسب الحالة: جديد → تحويل إلى جاهز؛ جاهز → تأكيد
-              // التوصيل؛ تم التوصيل → عرض الإيصال. + تعديل + دفعة.
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  // تعديل طلب قائم (كمية/عميل/وصفة/عبوة/حالة/ملاحظات) —
-                  // يشمل طلبات الواتساب المسحوبة من Appwrite.
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        showOrderForm(context, store, existing: o),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: HabbaColors.border),
+                    foregroundColor: HabbaColors.green,
+                  ),
+                ),
+                if (o.status == OrderStatus.newOrder)
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      store.setOrderStatus(o, OrderStatus.ready);
+                      NotificationService.instance.notifyOrderStatus(
+                        OrderStatus.ready,
+                        _nonEmpty(c?.name) ?? _nonEmpty(o.customerName) ?? '',
+                      );
+                    },
                     icon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedPencilEdit01,
+                      icon: HugeIcons.strokeRoundedCheckmarkCircle01,
                       color: HabbaColors.green,
                       size: 20,
                     ),
                     label: const Text(
-                      'تعديل',
+                      'تحويل إلى جاهز',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                if (o.status == OrderStatus.ready)
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      store.setOrderStatus(o, OrderStatus.delivered);
+                      NotificationService.instance.notifyOrderStatus(
+                        OrderStatus.delivered,
+                        _nonEmpty(c?.name) ?? _nonEmpty(o.customerName) ?? '',
+                      );
+                    },
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedDeliveryTruck01,
+                      color: HabbaColors.green,
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'تأكيد التوصيل',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                if (o.status == OrderStatus.delivered)
+                  OutlinedButton.icon(
+                    onPressed: () => _showReceipt(context, store, o),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedReceiptText,
+                      color: HabbaColors.green,
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'عرض الإيصال',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontWeight: FontWeight.w800,
@@ -394,101 +441,73 @@ class _OrderCard extends StatelessWidget {
                       foregroundColor: HabbaColors.green,
                     ),
                   ),
-                  if (o.status == OrderStatus.newOrder)
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        store.setOrderStatus(o, OrderStatus.ready);
-                        NotificationService.instance
-                            .notifyOrderStatus(OrderStatus.ready, c?.name ?? '');
-                      },
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                        color: HabbaColors.green,
-                        size: 20,
-                      ),
-                      label: const Text(
-                        'تحويل إلى جاهز',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontWeight: FontWeight.w800,
-                        ),
+                if (o.remaining > 0)
+                  OutlinedButton.icon(
+                    onPressed: () => showPaymentSheet(context, store, o),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedWallet01,
+                      color: HabbaColors.gold,
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'تسجيل دفعة',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  if (o.status == OrderStatus.ready)
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        store.setOrderStatus(o, OrderStatus.delivered);
-                        NotificationService.instance.notifyOrderStatus(
-                          OrderStatus.delivered,
-                          c?.name ?? '',
-                        );
-                      },
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedDeliveryTruck01,
-                        color: HabbaColors.green,
-                        size: 20,
-                      ),
-                      label: const Text(
-                        'تأكيد التوصيل',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: HabbaColors.gold),
+                      foregroundColor: HabbaColors.green,
                     ),
-                  if (o.status == OrderStatus.delivered)
-                    OutlinedButton.icon(
-                      onPressed: () => _showReceipt(context, store, o),
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedReceiptText,
-                        color: HabbaColors.green,
-                        size: 20,
-                      ),
-                      label: const Text(
-                        'عرض الإيصال',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: HabbaColors.border),
-                        foregroundColor: HabbaColors.green,
-                      ),
-                    ),
-                  if (o.remaining > 0)
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          showPaymentSheet(context, store, o),
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedWallet01,
-                        color: HabbaColors.gold,
-                        size: 20,
-                      ),
-                      label: const Text(
-                        'تسجيل دفعة',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: HabbaColors.gold),
-                        foregroundColor: HabbaColors.green,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
-    ));
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: HabbaColors.creamCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: HabbaColors.border),
+      ),
+      // البطاقة قابلة للنقر لفتح صفحة تفاصيل العميل فقط عند وجود عميل.
+      child: c == null
+          ? cardBody
+          : Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CustomerDetailScreen(
+                        store: store,
+                        customer: c,
+                      ),
+                    ),
+                  );
+                },
+                child: cardBody,
+              ),
+            ),
+    ).animate().fadeIn(duration: 300.ms);
   }
 
   /// إيصال الطلب: التفاصيل + الدفعات المسجلة.
   void _showReceipt(BuildContext context, AppStore store, OrderItem o) {
     final c = store.customerById(o.customerId);
+    final customerName = _nonEmpty(c?.name) ?? _nonEmpty(o.customerName) ?? '—';
+    final recipeName =
+        _nonEmpty(store.recipeByIdOrNull(o.recipeId)?.name) ?? '—';
+    final packageName =
+        _nonEmpty(store.packageByIdOrNull(o.packageId)?.name) ?? '—';
     final payments =
         store.payments.where((p) => p.orderId == o.id).toList();
     showDialog<void>(
@@ -496,7 +515,7 @@ class _OrderCard extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: HabbaColors.creamCard,
         title: Text(
-          'إيصال — ${(c?.name.trim().isNotEmpty == true) ? c!.name.trim() : (o.customerName.trim().isNotEmpty ? o.customerName.trim() : '—')}',
+          'إيصال — $customerName',
           style: const TextStyle(
             fontFamily: 'Cairo',
             fontWeight: FontWeight.w800,
@@ -508,8 +527,7 @@ class _OrderCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${store.recipeByIdOrNull(o.recipeId)?.name ?? '—'} — '
-              '${store.packageByIdOrNull(o.packageId)?.name ?? '—'} × ${o.qty}',
+              '$recipeName — $packageName × ${o.qty}',
               style: const TextStyle(
                 fontFamily: 'Cairo',
                 fontWeight: FontWeight.w700,

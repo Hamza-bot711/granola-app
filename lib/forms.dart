@@ -53,16 +53,25 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
   final phoneCtrl = TextEditingController();
   final locationCtrl = TextEditingController();
 
-  String customerId = existing?.customerId ??
-      (store.customers.isNotEmpty ? store.customers.first.id : '');
-  // قيمة القائمة الابتدائية: null عند غياب العميل أو عدم وجوده في
-  // القائمة (طلب مسحوب بلا عميل) — قيمة غير موجودة تنهار في التطوير.
-  String? customerValue =
-      store.customers.any((c) => c.id == customerId) ? customerId : null;
+  String? customerId = existing != null
+      ? (existing.customerId.isNotEmpty &&
+                store.customers
+                        .where((c) => c.id == existing.customerId)
+                        .length ==
+                    1
+            ? existing.customerId
+            : null)
+      : (store.customers.isNotEmpty ? store.customers.first.id : null);
   String recipeId =
-      existing?.recipeId ?? (store.recipes.isNotEmpty ? store.recipes.first.id : 'plain');
-  String packageId = existing?.packageId ??
-      (store.packages.isNotEmpty ? store.packages.first.id : 'round');
+      existing != null &&
+          store.recipes.where((r) => r.id == existing.recipeId).length == 1
+      ? existing.recipeId
+      : (store.recipes.isNotEmpty ? store.recipes.first.id : 'plain');
+  String packageId =
+      existing != null &&
+          store.packages.where((p) => p.id == existing.packageId).length == 1
+      ? existing.packageId
+      : (store.packages.isNotEmpty ? store.packages.first.id : 'round');
   final qtyCtrl = TextEditingController(text: '${existing?.qty ?? 1}');
   final sellCtrl = TextEditingController(
       text: existing != null
@@ -127,27 +136,43 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                         TextField(
                           controller: locationCtrl,
                           decoration: const InputDecoration(
-                              labelText: 'الموقع (عنوان العميل)'),
+                              labelText: 'الموقع'),
                         ),
                       ] else ...[
                         DropdownButtonFormField<String>(
-                          initialValue: customerValue,
-                          hint: const Text('اختر العميل (اختياري)'),
+                          initialValue: customerId != null &&
+                                  store.customers
+                                          .where((c) => c.id == customerId)
+                                          .length ==
+                                      1
+                              ? customerId
+                              : null,
+                          hint: const Text(
+                            'اختر العميل (اختياري)',
+                            style: TextStyle(fontFamily: 'Cairo'),
+                          ),
                           decoration:
                               const InputDecoration(labelText: 'العميل'),
                           items: store.customers
-                              .map((c) => DropdownMenuItem(
+                              .map((c) => DropdownMenuItem<String>(
                                   value: c.id, child: Text(c.name)))
                               .toList(),
-                          onChanged: (v) => setSheetState(() {
-                            customerValue = v;
-                            if (v != null) customerId = v;
-                          }),
+                          onChanged: (v) =>
+                              setSheetState(() => customerId = v),
                         ),
                       ],
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                        initialValue: recipeId,
+                        initialValue: store.recipes
+                                    .where((r) => r.id == recipeId)
+                                    .length ==
+                                1
+                            ? recipeId
+                            : null,
+                        hint: const Text(
+                          'اختر الوصفة',
+                          style: TextStyle(fontFamily: 'Cairo'),
+                        ),
                         decoration:
                             const InputDecoration(labelText: 'الوصفة'),
                         items: store.recipes
@@ -156,12 +181,22 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                                 child: Text(r.name +
                                     (r.isPlaceholder ? ' (قيد التحديد)' : ''))))
                             .toList(),
-                        onChanged: (v) =>
-                            setSheetState(() => recipeId = v!),
+                        onChanged: (v) {
+                          if (v != null) setSheetState(() => recipeId = v);
+                        },
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                        initialValue: packageId,
+                        initialValue: store.packages
+                                    .where((p) => p.id == packageId)
+                                    .length ==
+                                1
+                            ? packageId
+                            : null,
+                        hint: const Text(
+                          'اختر العبوة',
+                          style: TextStyle(fontFamily: 'Cairo'),
+                        ),
                         decoration:
                             const InputDecoration(labelText: 'العبوة'),
                         items: store.packages
@@ -170,11 +205,14 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                                 child: Text(
                                     '${p.name} — ${p.capacityGrams}غ — ${p.sellPrice} ريال')))
                             .toList(),
-                        onChanged: (v) => setSheetState(() {
-                          packageId = v!;
-                          sellTouched = false;
-                          sellCtrl.text = defaultSell().toStringAsFixed(0);
-                        }),
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setSheetState(() {
+                            packageId = v;
+                            sellTouched = false;
+                            sellCtrl.text = defaultSell().toStringAsFixed(0);
+                          });
+                        },
                       ),
                       const SizedBox(height: 12),
                       Row(children: [
@@ -254,6 +292,17 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                             ? 'تسجيل الطلب وخصم المخزون'
                             : 'حفظ التعديلات'),
                         onPressed: () {
+                          if (store.recipes.isEmpty ||
+                              store.packages.isEmpty) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text('أضف وصفة وعبوة أولاً.',
+                                          style: TextStyle(
+                                              fontFamily: 'Cairo'))));
+                            }
+                            return;
+                          }
                           if (needNewCustomer &&
                               nameCtrl.text.trim().isEmpty) {
                             // اسم العميل إلزامي في وضع «عميل جديد».
@@ -270,45 +319,49 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                             if (needNewCustomer) {
                               customerId = store
                                   .addCustomer(
-                                      nameCtrl.text.trim(),
-                                      phoneCtrl.text.trim(),
-                                      locationCtrl.text.trim(),
+                                    nameCtrl.text.trim(),
+                                    phoneCtrl.text.trim(),
+                                    locationCtrl.text.trim(),
                                   )
                                   .id;
                             }
+                            final effectiveCustomerId =
+                                customerId ?? existing?.customerId ?? '';
                             if (existing == null) {
-                            store.addOrder(
-                              customerId: customerId,
-                              recipeId: recipeId,
-                              packageId: packageId,
-                              qty: _parseQty(qtyCtrl.text).clamp(1, 9999),
-                              sellTotal: _parseNum(sellCtrl.text, sellPreview),
-                              paid: _parseNum(paidCtrl.text),
-                              deliveryCost: _parseNum(deliveryCtrl.text),
-                              source: 'manual',
-                            );
-                            // إشعار جهاز: طلب جديد (اعتماد حمزة — إشعارات
-                            // على كل شيء). بلا تهيئة (اختبار/ويب): no-op.
-                            final custName =
-                                store.customerById(customerId)?.name ?? 'عميل';
-                            NotificationService.instance.notifyNewOrder(
-                              custName,
-                              '${store.recipeById(recipeId).name} × '
-                              '${_parseQty(qtyCtrl.text)}',
-                            );
-                          } else {
-                            store.updateOrder(
-                              existing,
-                              customerId: customerId,
-                              recipeId: recipeId,
-                              packageId: packageId,
-                              qty: _parseQty(qtyCtrl.text).clamp(1, 9999),
-                              sellTotal: _parseNum(sellCtrl.text, sellPreview),
-                              paid: _parseNum(paidCtrl.text),
-                              deliveryCost: _parseNum(deliveryCtrl.text),
-                              notes: notesCtrl.text.trim(),
-                            );
-                          }
+                              store.addOrder(
+                                customerId: effectiveCustomerId,
+                                recipeId: recipeId,
+                                packageId: packageId,
+                                qty: _parseQty(qtyCtrl.text).clamp(1, 9999),
+                                sellTotal: _parseNum(sellCtrl.text, sellPreview),
+                                paid: _parseNum(paidCtrl.text),
+                                deliveryCost: _parseNum(deliveryCtrl.text),
+                                source: 'manual',
+                              );
+                              // إشعار جهاز: طلب جديد (اعتماد حمزة — إشعارات
+                              // على كل شيء). بلا تهيئة (اختبار/ويب): no-op.
+                              final custName =
+                                  store.customerById(effectiveCustomerId)?.name ??
+                                  '—';
+                              final recipeName =
+                                  store.recipeByIdOrNull(recipeId)?.name ?? '—';
+                              NotificationService.instance.notifyNewOrder(
+                                custName,
+                                '$recipeName × ${_parseQty(qtyCtrl.text)}',
+                              );
+                            } else {
+                              store.updateOrder(
+                                existing,
+                                customerId: effectiveCustomerId,
+                                recipeId: recipeId,
+                                packageId: packageId,
+                                qty: _parseQty(qtyCtrl.text).clamp(1, 9999),
+                                sellTotal: _parseNum(sellCtrl.text, sellPreview),
+                                paid: _parseNum(paidCtrl.text),
+                                deliveryCost: _parseNum(deliveryCtrl.text),
+                                notes: notesCtrl.text.trim(),
+                              );
+                            }
                           if (context.mounted) {
                             final low = store.lowStock;
                             final msg = low.isEmpty
@@ -452,7 +505,16 @@ Future<void> showInvoiceForm(BuildContext context, AppStore store) {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     DropdownButtonFormField<String>(
-                      initialValue: ingredientId,
+                      initialValue: store.ingredients
+                                  .where((i) => i.id == ingredientId)
+                                  .length ==
+                              1
+                          ? ingredientId
+                          : null,
+                      hint: const Text(
+                        'اختر الصنف',
+                        style: TextStyle(fontFamily: 'Cairo'),
+                      ),
                       decoration: const InputDecoration(labelText: 'الصنف'),
                       items: store.ingredients
                           .map((i) => DropdownMenuItem(
@@ -460,8 +522,9 @@ Future<void> showInvoiceForm(BuildContext context, AppStore store) {
                               child: Text(
                                   '${i.name} (${i.pricePerGram}/${i.unit})')))
                           .toList(),
-                      onChanged: (v) =>
-                          setSheetState(() => ingredientId = v!),
+                      onChanged: (v) {
+                        if (v != null) setSheetState(() => ingredientId = v);
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -620,7 +683,17 @@ Future<void> showRecipeEditor(
                           child: Row(children: [
                             Expanded(
                               child: DropdownButtonFormField<String>(
-                                initialValue: e.value.ingredientId,
+                                initialValue: store.ingredients
+                                            .where((i) =>
+                                                i.id == e.value.ingredientId)
+                                            .length ==
+                                        1
+                                    ? e.value.ingredientId
+                                    : null,
+                                hint: const Text(
+                                  'اختر المكوّن',
+                                  style: TextStyle(fontFamily: 'Cairo'),
+                                ),
                                 decoration: const InputDecoration(
                                     labelText: 'المكوّن'),
                                 isExpanded: true,
@@ -629,8 +702,12 @@ Future<void> showRecipeEditor(
                                         value: i.id,
                                         child: Text(i.name)))
                                     .toList(),
-                                onChanged: (v) => setSheetState(
-                                    () => e.value.ingredientId = v!),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setSheetState(
+                                        () => e.value.ingredientId = v);
+                                  }
+                                },
                               ),
                             ),
                             const SizedBox(width: 8),

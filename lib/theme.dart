@@ -328,9 +328,7 @@ ThemeData habbaDarkTheme() {
   );
 }
 
-/// بطاقة فاخرة: كانت زجاج سائل (GlassContainer) — أُزيل الزجاج لإصلاح
-/// بطء التمرير (شيدر لكل بطاقة + طبقة بملء الشاشة). الآن بطاقة كريمي
-/// عادية بحدّ ذهبي وظل ناعم — نفس الشكل، بلا تكلفة الشيدر.
+/// بطاقة حَبّة: خلفية كريمي، بحدّ ناعم وظل خفيف.
 class HabbaCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -471,15 +469,12 @@ class HabbaHeroImage extends StatelessWidget {
   }
 }
 
-/// حركة موشن موحّدة لقوائم البطاقات: كانت ظهوراً تدريجياً متدرّجاً
-/// (fade + slide لكل بطاقة) — أُزيلت لإصلاح بطء التمرير؛ البطاقات
-/// تظهر فوراً بلا حركة متكررة. تُبقى الدالة للتوافق مع الاستدعاءات.
+/// حركة موشن لقوائم البطاقات — معطّلة للأداء السلس أثناء التمرير.
 extension HabbaStagger on Widget {
   Widget stagger(int index) => this;
 }
 
-/// زر ذهبي نابض (CTA): كان نبضاً متكرراً إلى الأبد (يعيد رسم الواجهة
-/// كل 900ms حتى بدون تمرير) — أُزيل؛ الزر ثابت الآن.
+/// زر ذهبي (CTA) — بلا نبض لا نهائي لضمان سلاسة التمرير.
 extension HabbaPulse on Widget {
   Widget pulseCta() => this;
 }

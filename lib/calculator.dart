@@ -36,56 +36,6 @@ const double oilRefMl = 30; // مل لكل 200غ أساس
 const double oilPricePerMl = 24.33;
 const double baseRefGrams = 200;
 
-/// خيارات المكوّن المُحرِّك: مكونات الأساس السبعة + الزيت + كل مكوّنات
-/// نكهة الوصفة الحالية (زبيب، دبس تمر، شوكولاتة، فواكه مجففة...) —
-/// مرجع كل نكهة هو جرامها لكل 200غ أساس في تلك الوصفة. هكذا يستطيع
-/// حمزة زيادة الزبيب مثلاً فيتكبّر كل شيء بنفس النسبة.
-List<BaseIngredient> driverOptions(Recipe recipe) {
-  final out = <BaseIngredient>[...baseIngredients];
-  out.add(
-    const BaseIngredient('oil', 'زيت جوز هند', oilRefMl, oilPricePerMl, 'مل'),
-  );
-  for (final f in recipe.flavour) {
-    if (out.any((b) => b.id == f.ingredientId)) continue;
-    out.add(
-      BaseIngredient(
-        f.ingredientId,
-        _flavourName(f.ingredientId),
-        f.gramsPer200gBase,
-        _flavourPrice(f.ingredientId),
-      ),
-    );
-  }
-  return out;
-}
-
-String _flavourName(String id) {
-  switch (id) {
-    case 'raisin':
-      return 'زبيب';
-    case 'date_molasses':
-      return 'دبس التمر';
-    case 'choc_mega':
-      return 'قالب شوكولاتة ميجا';
-    case 'choc_belgian':
-      return 'شوكولاتة بلجيكي';
-    case 'choc_raw':
-      return 'شوكولاتة خام';
-    case 'cherry':
-      return 'كرز مجفف';
-    case 'peach':
-      return 'خوخ مجفف';
-    case 'apple_dried':
-      return 'تفاح مجفف';
-    case 'mango_dried':
-      return 'منجا مجفف';
-    case 'fruit_flakes':
-      return 'رقائق الفواكه';
-    default:
-      return id;
-  }
-}
-
 /// نتيجة الحسبة لدفعة واحدة
 class CalcResult {
   final double oatsGrams;
@@ -130,11 +80,10 @@ CalcResult calculateBatch({
     baseCost += g * price;
   }
   final oilMl = oilRefMl * factor;
+  final oilPrice = prices?['oil'] ?? oilPricePerMl;
   grams['oil'] = oilMl;
-  // سعر الزيت من أسعار المتجر الحالية (الفاتورة) لا من الثابت —
-  // إذا تغيّر سعر الزيت، تتغير الحاسبة معه.
-  costs['oil'] = oilMl * (prices?['oil'] ?? oilPricePerMl);
-  baseCost += oilMl * (prices?['oil'] ?? oilPricePerMl);
+  costs['oil'] = oilMl * oilPrice;
+  baseCost += oilMl * oilPrice;
 
   double flavourCost = 0;
   for (final f in recipe.flavour) {
@@ -185,6 +134,68 @@ double _flavourPrice(String id) {
     default:
       return 0;
   }
+}
+
+/// أسماء النكهات المرجعية (مطابقة لبذرة المخزن في store.dart)
+String _flavourName(String id) {
+  switch (id) {
+    case 'raisin':
+      return 'زبيب';
+    case 'date_molasses':
+      return 'دبس التمر';
+    case 'choc_mega':
+      return 'قالب شوكولاتة ميجا';
+    case 'choc_belgian':
+      return 'شوكولاتة بلجيكي';
+    case 'choc_raw':
+      return 'شوكولاتة خام';
+    case 'cherry':
+      return 'كرز مجفف';
+    case 'peach':
+      return 'خوخ مجفف';
+    case 'apple_dried':
+      return 'تفاح مجفف';
+    case 'mango_dried':
+      return 'منجا مجفف';
+    case 'fruit_flakes':
+      return 'رقائق الفواكه';
+    default:
+      return id;
+  }
+}
+
+/// كل المكوّنات الصالحة كمحرِّك لدفعة وصفة معيّنة:
+/// مكونات الأساس (7) + الزيت (بالمل) + نكهات الوصفة — بلا تكرار.
+List<BaseIngredient> driverOptions(Recipe recipe) {
+  final seen = <String>{};
+  final out = <BaseIngredient>[];
+  for (final b in baseIngredients) {
+    if (seen.add(b.id)) out.add(b);
+  }
+  if (seen.add('oil')) {
+    out.add(
+      const BaseIngredient(
+        'oil',
+        'زيت جوز هند عضوي',
+        oilRefMl,
+        oilPricePerMl,
+        'مل',
+      ),
+    );
+  }
+  for (final f in recipe.flavour) {
+    if (f.gramsPer200gBase <= 0) continue;
+    if (!seen.add(f.ingredientId)) continue;
+    out.add(
+      BaseIngredient(
+        f.ingredientId,
+        _flavourName(f.ingredientId),
+        f.gramsPer200gBase,
+        _flavourPrice(f.ingredientId),
+      ),
+    );
+  }
+  return out;
 }
 
 /// الوصفات الافتراضية (من granola-pricing.md §3)

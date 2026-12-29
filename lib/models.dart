@@ -142,21 +142,19 @@ class Customer {
     'notes': notes,
   };
 
-  /// نسخة المزامنة فقط: بلا `id` (المعرّف في rowId) — مخطط Appwrite
-  /// (appwrite_setup.py) لا يحوي عمود `id`، فيرفض الصف كاملاً إن أُرسل.
+  /// حمولة المزامنة لجدول customers في Appwrite — بلا id ولا notes.
   Map<String, dynamic> toSyncJson() => {
     'name': name,
     'phone': phone,
     'location': location,
-    'notes': notes,
   };
 
   factory Customer.fromJson(Map<String, dynamic> j) => Customer(
-    id: j['id'] as String,
-    name: j['name'] as String,
-    phone: j['phone'] as String? ?? '',
-    location: j['location'] as String? ?? '',
-    notes: j['notes'] as String? ?? '',
+    id: (j['id'] ?? j[r'$id'])?.toString() ?? '',
+    name: j['name']?.toString() ?? '',
+    phone: j['phone']?.toString() ?? '',
+    location: j['location']?.toString() ?? '',
+    notes: j['notes']?.toString() ?? '',
   );
 }
 
@@ -171,6 +169,18 @@ extension OrderStatusLabel on OrderStatus {
         return 'جاهز';
       case OrderStatus.delivered:
         return 'تم التوصيل';
+    }
+  }
+
+  /// القيمة النصية للحالة في Appwrite ('new' / 'ready' / 'delivered').
+  String get syncName {
+    switch (this) {
+      case OrderStatus.newOrder:
+        return 'new';
+      case OrderStatus.ready:
+        return 'ready';
+      case OrderStatus.delivered:
+        return 'delivered';
     }
   }
 }
@@ -189,12 +199,13 @@ class OrderItem {
   final String source; // whatsapp_forward أو manual
   /// ملاحظات الطلب — تُحرَّر في نموذج التعديل وتُحفظ محلياً.
   String notes;
-  /// بيانات الزبون المضمّنة في صف Appwrite إن وُجدت (يرفعها Muse عند
-  /// تقييد أوردر واتساب لزبون جديد) — تُستخدم لإنشاء العميل محلياً
-  /// وعرض اسمه/موقعه حتى قبل سحب جدول العملاء.
+
+  /// بيانات عميل مضمّنة محلياً (من صف Appwrite عند غياب سجل العميل) —
+  /// محلية فقط، لا تُرفع في toSyncJson().
   String customerName;
   String customerLocation;
   String customerPhone;
+
   OrderItem({
     required this.id,
     required this.customerId,
@@ -214,6 +225,9 @@ class OrderItem {
   });
   double get remaining => sellTotal - paid;
 
+  /// تحويل حالة الطلب إلى القيمة النصية المعتمدة في Appwrite.
+  static String statusSyncName(OrderStatus status) => status.syncName;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'customerId': customerId,
@@ -232,9 +246,9 @@ class OrderItem {
     'customerPhone': customerPhone,
   };
 
-  /// نسخة المزامنة فقط — تطابق مخطط جدول `orders` في Appwrite
-  /// (appwrite_setup.py): بلا `id` ولا `notes` ولا حقول الزبون المضمّنة
-  /// (لا أعمدة لها)، و`status` نصاً لا رقماً.
+  /// حمولة المزامنة لجدول orders في Appwrite — بلا id ولا notes ولا حقول
+  /// العميل المضمّنة، والحالة نصية ('new' / 'ready' / 'delivered') لتطابق
+  /// مخطط الجدول.
   Map<String, dynamic> toSyncJson() => {
     'customerId': customerId,
     'recipeId': recipeId,
@@ -242,45 +256,48 @@ class OrderItem {
     'qty': qty,
     'sellTotal': sellTotal,
     'paid': paid,
+    'remaining': remaining,
     'deliveryCost': deliveryCost,
     'status': statusSyncName(status),
     'createdAt': createdAt.toIso8601String(),
     'source': source,
   };
 
-  /// اسم الحالة كما يُخزَّن نصاً في Appwrite: new / ready / delivered.
-  static String statusSyncName(OrderStatus s) {
-    switch (s) {
-      case OrderStatus.newOrder:
-        return 'new';
-      case OrderStatus.ready:
-        return 'ready';
-      case OrderStatus.delivered:
-        return 'delivered';
-    }
-  }
-
   factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
-    id: j['id'] as String? ?? '',
+    id: (j['id'] ?? j[r'$id'])?.toString() ?? '',
     // حقول متسامحة: صفوف Appwrite المرفوعة من Muse قد تنقصها الحقول
     // (مثل الطلب التجريبي) — لا نكسر السحب بسببها.
-    customerId: j['customerId'] as String? ?? '',
-    recipeId: j['recipeId'] as String? ?? '',
-    packageId: j['packageId'] as String? ?? '',
+    customerId: j['customerId']?.toString() ?? '',
+    recipeId: j['recipeId']?.toString() ?? '',
+    packageId: j['packageId']?.toString() ?? '',
     qty: (j['qty'] as num?)?.toInt() ?? 1,
     sellTotal: (j['sellTotal'] as num?)?.toDouble() ?? 0,
     paid: (j['paid'] as num?)?.toDouble() ?? 0,
     deliveryCost: (j['deliveryCost'] as num?)?.toDouble() ?? 0,
     status: _parseStatus(j['status']),
     createdAt: _parseDate(j['createdAt']),
-    source: j['source'] as String? ?? 'manual',
-    notes: j['notes'] as String? ?? '',
-    customerName:
-        j['customerName'] as String? ?? j['name'] as String? ?? '',
-    customerLocation: j['customerLocation'] as String? ?? '',
-    customerPhone:
-        j['customerPhone'] as String? ?? j['phone'] as String? ?? '',
+    source: j['source']?.toString() ?? 'manual',
+    notes: j['notes']?.toString() ?? '',
+    customerName: _firstNonEmptyString([j['customerName']]),
+    customerLocation: _firstNonEmptyString([
+      j['customerLocation'],
+      j['location'],
+    ]),
+    customerPhone: _firstNonEmptyString([
+      j['customerPhone'],
+      j['phone'],
+    ]),
   );
+}
+
+/// يختار أول نص غير فارغ بعد إزالة الفراغات من قائمة مرشّحين.
+String _firstNonEmptyString(List<Object?> candidates) {
+  for (final c in candidates) {
+    if (c == null) continue;
+    final s = c.toString().trim();
+    if (s.isNotEmpty) return s;
+  }
+  return '';
 }
 
 /// تحليل متسامح لحالة الطلب: رقم (فهرس enum) أو نص («test»/مجهول → جديد،
@@ -350,7 +367,7 @@ class Payment {
     'method': method,
   };
 
-  /// نسخة المزامنة فقط: بلا `id`.
+  /// حمولة المزامنة لجدول payments في Appwrite — بلا id.
   Map<String, dynamic> toSyncJson() => {
     'orderId': orderId,
     'amount': amount,
@@ -392,7 +409,7 @@ class Invoice {
     'date': date.toIso8601String(),
   };
 
-  /// نسخة المزامنة فقط: بلا `id`.
+  /// حمولة المزامنة لجدول invoices في Appwrite — بلا id.
   Map<String, dynamic> toSyncJson() => {
     'ingredientId': ingredientId,
     'supplier': supplier,

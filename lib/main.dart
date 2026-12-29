@@ -59,9 +59,8 @@ class HabbaApp extends StatefulWidget {
 class _HabbaAppState extends State<HabbaApp> {
   late final AppStore store = widget.store ?? AppStore();
   late bool _storeReady;
-  int _index = 0;
-  // الافتتاحية المتحركة عند كل إقلاع (1.5 ثانية ثم الرئيسية).
   bool _showSplash = true;
+  int _index = 0;
 
   @override
   void initState() {
@@ -149,75 +148,78 @@ class _HabbaAppState extends State<HabbaApp> {
       themeMode: habbaThemeMode.value,
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: Scaffold(
-          appBar: AppBar(
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // الشعار الشفاف مباشرة — بلا ClipRRect ولا خلفية ولا حدود
-                // (الملف نفسه شفاف الآن، فلا يظهر مربع كريمي على الأخضر).
-                Image.asset(
-                  'assets/logo-habba-icon.png',
-                  width: 38,
-                  height: 38,
-                  fit: BoxFit.contain,
-                  cacheWidth: 114, // 3× — فك ترميز أصغر عند التمرير.
-                ),
-                const SizedBox(width: 10),
-                Text(_titles[_index]),
-              ],
-            ),
-          ),
-          // بلا طبقة زجاج سائل بملء الشاشة (إصلاح بطء التمرير): الشيدر
-          // كان يُعاد تركيبه مع كل إطار تمرير على شاشة 120Hz.
-          body: _showSplash
-              ? SplashScreen(onDone: () => setState(() => _showSplash = false))
-              : !_storeReady
-              ? const Center(
-                  child: CircularProgressIndicator(color: HabbaColors.gold),
-                )
-              : PageTransitionSwitcher(
-                  duration: const Duration(milliseconds: 350),
-                  transitionBuilder: (child, animation, secondaryAnimation) =>
-                      FadeThroughTransition(
-                        animation: animation,
-                        secondaryAnimation: secondaryAnimation,
-                        child: child,
+        child: _showSplash
+            ? SplashScreen(
+                onDone: () {
+                  if (mounted) setState(() => _showSplash = false);
+                },
+              )
+            : Scaffold(
+                appBar: AppBar(
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        'assets/logo-habba-icon.png',
+                        width: 38,
+                        height: 38,
+                        fit: BoxFit.contain,
+                        cacheWidth: 114, // 3× — فك ترميز أصغر عند التمرير.
                       ),
-                  child: KeyedSubtree(
-                    key: ValueKey<int>(_index),
-                    child: pages[_index],
+                      const SizedBox(width: 10),
+                      Text(_titles[_index]),
+                    ],
                   ),
                 ),
-          bottomNavigationBar: BottomNavigationBar(
-            currentIndex: navIndex < 0 ? 0 : navIndex,
-            onTap: (i) => setState(() => _index = _navPages[i]),
-            // 5 عناصر فقط، في RTL يظهر أول عنصر على اليمين تلقائياً:
-            // الرئيسية يميناً، ثم الحاسبة، الوصفات، الطلبات، التقارير يساراً.
-            items: const [
-              BottomNavigationBarItem(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedHome01),
-                label: 'الرئيسية',
+                body: !_storeReady
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: HabbaColors.gold,
+                        ),
+                      )
+                    : PageTransitionSwitcher(
+                        duration: const Duration(milliseconds: 350),
+                        transitionBuilder:
+                            (child, animation, secondaryAnimation) =>
+                                FadeThroughTransition(
+                                  animation: animation,
+                                  secondaryAnimation: secondaryAnimation,
+                                  child: child,
+                                ),
+                        child: KeyedSubtree(
+                          key: ValueKey<int>(_index),
+                          child: pages[_index],
+                        ),
+                      ),
+                bottomNavigationBar: BottomNavigationBar(
+                  currentIndex: navIndex < 0 ? 0 : navIndex,
+                  onTap: (i) => setState(() => _index = _navPages[i]),
+                  // 5 عناصر فقط، في RTL يظهر أول عنصر على اليمين تلقائياً:
+                  // الرئيسية يميناً، ثم الحاسبة، الوصفات، الطلبات، التقارير يساراً.
+                  items: const [
+                    BottomNavigationBarItem(
+                      icon: HugeIcon(icon: HugeIcons.strokeRoundedHome01),
+                      label: 'الرئيسية',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: HugeIcon(icon: HugeIcons.strokeRoundedCalculator01),
+                      label: 'الحاسبة',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: HugeIcon(icon: HugeIcons.strokeRoundedCookingPot),
+                      label: 'الوصفات',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: HugeIcon(icon: HugeIcons.strokeRoundedReceipt),
+                      label: 'الطلبات',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: HugeIcon(icon: HugeIcons.strokeRoundedBarChart),
+                      label: 'التقارير',
+                    ),
+                  ],
+                ),
               ),
-              BottomNavigationBarItem(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedCalculator01),
-                label: 'الحاسبة',
-              ),
-              BottomNavigationBarItem(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedCookingPot),
-                label: 'الوصفات',
-              ),
-              BottomNavigationBarItem(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedReceipt),
-                label: 'الطلبات',
-              ),
-              BottomNavigationBarItem(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedBarChart),
-                label: 'التقارير',
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

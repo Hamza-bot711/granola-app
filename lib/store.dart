@@ -174,31 +174,41 @@ class AppStore {
 
   Recipe recipeById(String id) =>
       recipes.firstWhere((r) => r.id == id, orElse: () => recipes.first);
-  Package packageById(String id) =>
-      packages.firstWhere((p) => p.id == id, orElse: () => packages.first);
-
-  /// بحث متسامح: null عند غياب المعرّف أو عدم وجوده — بطاقة الطلب تعرض
-  /// «—» بدل أول وصفة/عبوة افتراضية (مضلِّلة لطلب مسحوب بلا ربط).
   Recipe? recipeByIdOrNull(String id) {
-    if (id.trim().isEmpty) return null;
+    if (id.isEmpty) return null;
     for (final r in recipes) {
       if (r.id == id) return r;
     }
     return null;
   }
 
+  Package packageById(String id) =>
+      packages.firstWhere((p) => p.id == id, orElse: () => packages.first);
   Package? packageByIdOrNull(String id) {
-    if (id.trim().isEmpty) return null;
+    if (id.isEmpty) return null;
     for (final p in packages) {
       if (p.id == id) return p;
     }
     return null;
   }
 
-  /// دمج عملاء مسحوبين من Appwrite حسب معرّف الصف (row.$id) — بلا
-  /// تكرار. (تصميم Gemini: mergeCustomersByRowId — بلا notifyListeners
-  /// لأن AppStore هنا ليس ChangeNotifier؛ الواجهة تُعاد رسمها بـ setState
-  /// بعد المزامنة في main.dart.)
+  Ingredient? ingredientById(String id) {
+    for (final i in ingredients) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
+  Customer? customerById(String id) {
+    if (id.isEmpty) return null;
+    for (final c in customers) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  /// دمج عملاء مسحوبين من Appwrite حسب معرّف الصف (row.$id) — يتخطى
+  /// المكرر. يُستخدم في المزامنة (sync_manager.dart).
   /// يرجع عدد العملاء الجدد المضافين.
   int mergeCustomers(List<Customer> incoming) {
     var added = 0;
@@ -211,29 +221,23 @@ class AppStore {
     return added;
   }
 
-  /// طلبات عميل واحد (لصفحة تفاصيل الزبون).
-  List<OrderItem> ordersForCustomer(String customerId) =>
-      orders.where((o) => o.customerId == customerId).toList();
-
-  double totalPaidFor(String customerId) => ordersForCustomer(
-    customerId,
-  ).fold(0.0, (s, o) => s + o.paid);
-  double totalRemainingFor(String customerId) => ordersForCustomer(
-    customerId,
-  ).fold(0.0, (s, o) => s + o.remaining);
-  Ingredient? ingredientById(String id) {
-    for (final i in ingredients) {
-      if (i.id == id) return i;
-    }
-    return null;
+  /// كل الطلبات التابعة لعميل معيّن.
+  List<OrderItem> ordersForCustomer(String customerId) {
+    if (customerId.isEmpty) return const [];
+    return orders.where((o) => o.customerId == customerId).toList();
   }
 
-  Customer? customerById(String id) {
-    for (final c in customers) {
-      if (c.id == id) return c;
-    }
-    return null;
-  }
+  /// إجمالي المبيعات لعميل معيّن.
+  double totalSalesFor(String customerId) =>
+      ordersForCustomer(customerId).fold(0.0, (s, o) => s + o.sellTotal);
+
+  /// إجمالي المدفوع لعميل معيّن.
+  double totalPaidFor(String customerId) =>
+      ordersForCustomer(customerId).fold(0.0, (s, o) => s + o.paid);
+
+  /// إجمالي المتبقي على عميل معيّن.
+  double totalRemainingFor(String customerId) =>
+      ordersForCustomer(customerId).fold(0.0, (s, o) => s + o.remaining);
 
   int _idSeq = 0;
 
@@ -242,6 +246,9 @@ class AppStore {
   /// اختبارات الأرصدة تفشل وتكرار سجلات في الطلبات الحقيقية).
   String _newId(String prefix) =>
       '$prefix${DateTime.now().microsecondsSinceEpoch}${_idSeq++}';
+
+  /// معرّف فريد لعميل جديد (تستخدمه المزامنة عند إنشاء عميل تلقائياً).
+  String nextCustomerId() => _newId('c');
 
   Customer addCustomer(String name, String phone, String location) {
     final c = Customer(
@@ -495,8 +502,9 @@ class AppStore {
     for (final o in orders) {
       if (o.remaining > 0) {
         final c = customerById(o.customerId);
+        final shortId = o.id.length >= 7 ? o.id.substring(1, 7) : o.id;
         out.add(
-          'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ريال (طلب ${o.id.length >= 7 ? o.id.substring(1, 7) : o.id})',
+          'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ريال (طلب $shortId)',
         );
       }
       if (o.status != OrderStatus.delivered) {

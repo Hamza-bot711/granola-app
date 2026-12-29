@@ -87,7 +87,7 @@ class SyncManager {
     return c;
   }
 
-  static const _timeout = Duration(seconds: 20);
+  static const _timeout = Duration(seconds: 30);
   static const _pullLimit = 100;
 
   /// سحب جدول العملاء ودمجه حسب معرّف الصف (row.$id).
@@ -153,6 +153,13 @@ class SyncManager {
     }
     _state = SyncState.syncing;
     final errors = <String>[];
+
+    // لقطة محلية قبل السحب (تحسين Neon): يُدفع من اللقطة لا من القوائم
+    // الحيّة، حتى لا تُعاد الصفوف المسحوبة تواً في الدفع نفسه.
+    final localOrders = List<OrderItem>.of(store.orders);
+    final localCustomers = List<Customer>.of(store.customers);
+    final localInvoices = List<Invoice>.of(store.invoices);
+    final localPayments = List<Payment>.of(store.payments);
 
     // TablesDB هو API الحالي في appwrite 29 (Databases مهجور).
     final db = TablesDB(_clientLive);
@@ -233,16 +240,16 @@ class SyncManager {
       }
     }
 
-    for (final o in List<OrderItem>.from(store.orders)) {
+    for (final o in localOrders) {
       await pushOne('orders', o.id, o.toSyncJson());
     }
-    for (final c in List<Customer>.from(store.customers)) {
+    for (final c in localCustomers) {
       await pushOne('customers', c.id, c.toSyncJson());
     }
-    for (final inv in List<Invoice>.from(store.invoices)) {
+    for (final inv in localInvoices) {
       await pushOne('invoices', inv.id, inv.toSyncJson());
     }
-    for (final p in List<Payment>.from(store.payments)) {
+    for (final p in localPayments) {
       await pushOne('payments', p.id, p.toSyncJson());
     }
 

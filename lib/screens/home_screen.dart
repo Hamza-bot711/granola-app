@@ -33,7 +33,6 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       children: [
         Center(
-          // الشعار الشفاف مباشرة — بلا ClipRRect ولا خلفية (الملف شفاف).
           child: Image.asset(
             'assets/logo-habba-only.png',
             height: 72,
@@ -50,7 +49,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-        ).animate().fadeIn(duration: 400.ms),
+        ),
         const SizedBox(height: 2),
         const Text(
           'سناك صحي خالٍ من المضافات',

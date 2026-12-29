@@ -51,16 +51,20 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   @override
   Widget build(BuildContext context) {
     final recipe = widget.store.recipeById(recipeId);
-    // المكوّن المُحرِّك: الكمية التي يدخلها المستخدم تُقاس به —
-    // كل مكونات الوصفة (أساس + نكهة + زيت)، لا الأساس فقط.
     final drivers = driverOptions(recipe);
+    // إن اختفى المحرِّك الحالي بعد تغيير الوصفة (أو تعديلها)، نعود للشوفان
+    // حتى لا ينهار DropdownButton بقيمة غير موجودة في القائمة.
+    final effectiveDriverId =
+        drivers.any((d) => d.id == driverId) ? driverId : 'oats';
+    // المكوّن المُحرِّك: الكمية التي يدخلها المستخدم تُقاس به.
     final driver = drivers.firstWhere(
-      (b) => b.id == driverId,
+      (b) => b.id == effectiveDriverId,
       orElse: () => drivers.first,
     );
     // مكافئ الشوفان: factor = الكمية / refGrams للمحرِّك، ثم نمرّر
     // (factor × 50) لـ calculateBatch ليبقى المنطق النقي كما هو.
-    final equivalentOats = (oats / driver.refGrams) * 50;
+    final equivalentOats =
+        driver.refGrams > 0 ? (oats / driver.refGrams) * 50 : oats;
     final calc = calculateBatch(
       recipe: recipe,
       oatsGrams: equivalentOats,
@@ -86,11 +90,11 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       driver.refGrams * 5,
       driver.refGrams * 10,
     ];
+    final double sliderMax = (driver.refGrams * 10).clamp(500.0, 2000.0);
 
     // الأشرطة النسبية: تكاليف كل المكوّنات معاً لحساب النسب.
     final allCosts = <String, double>{
-      for (final b in baseIngredients) b.id: calc.costs[b.id] ?? 0,
-      'oil': calc.costs['oil'] ?? 0,
+      for (final d in drivers) d.id: calc.costs[d.id] ?? 0,
     };
     final maxCost = allCosts.values.fold(0.0, (m, c) => c > m ? c : m);
 
@@ -104,15 +108,19 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '$name: ${fmt(grams, 1)} $unit',
-                  style: const TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
+                Expanded(
+                  child: Text(
+                    '$name: ${fmt(grams, 1)} $unit',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '${fmtInt(cost)} ريال',
                   style: const TextStyle(
@@ -191,7 +199,17 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
               const SizedBox(height: 10),
               DropdownButton<String>(
-                value: recipeId,
+                value: widget.store.recipes
+                            .where((r) => r.id == recipeId)
+                            .length ==
+                        1
+                    ? recipeId
+                    : (widget.store.recipes
+                                .where((r) => r.id == recipe.id)
+                                .length ==
+                            1
+                        ? recipe.id
+                        : null),
                 isExpanded: true,
                 items: widget.store.recipes
                     .map(
@@ -204,7 +222,19 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                       ),
                     )
                     .toList(),
-                onChanged: (v) => setState(() => recipeId = v!),
+                onChanged: (v) {
+                  if (v == null) return;
+                  final nextRecipe = widget.store.recipeById(v);
+                  final nextDrivers = driverOptions(nextRecipe);
+                  setState(() {
+                    recipeId = v;
+                    if (!nextDrivers.any((d) => d.id == driverId)) {
+                      driverId = 'oats';
+                      oats = baseIngredients.first.refGrams;
+                      oatsCtrl.text = oats.toStringAsFixed(0);
+                    }
+                  });
+                },
               ),
             ],
           ),
@@ -225,7 +255,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
               const SizedBox(height: 10),
               DropdownButton<String>(
-                value: driverId,
+                value: drivers.where((d) => d.id == effectiveDriverId).length ==
+                        1
+                    ? effectiveDriverId
+                    : null,
                 isExpanded: true,
                 items: drivers
                     .map(
@@ -259,8 +292,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                 ],
                 decoration: fieldDeco(
-                  label: 'إدخال مباشر — ${driver.unit} ${driver.name}',
-                  hint: 'اكتب أي كمية بالجرام وتُحسب كل المكونات فوراً',
+                  label: driver.unit == 'مل'
+                      ? 'إدخال مباشر — مل ${driver.name}'
+                      : 'إدخال مباشر — جرامات ${driver.name}',
+                  hint: driver.unit == 'مل'
+                      ? 'اكتب أي كمية بالمل وتُحسب كل المكونات فوراً'
+                      : 'اكتب أي كمية بالجرام وتُحسب كل المكونات فوراً',
                 ),
                 onChanged: (v) {
                   final parsed = double.tryParse(v.trim());
@@ -297,12 +334,17 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     ),
                     onPressed: oats > 1 ? () => _setOats(oats - 1) : null,
                   ),
-                  Text(
-                    '${oats.toStringAsFixed(0)} ${driver.unit} ${driver.name}',
-                    style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${oats.toStringAsFixed(0)} ${driver.unit} ${driver.name}',
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
                   IconButton(
@@ -316,10 +358,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 ],
               ),
               Slider(
-                value: oats.clamp(10, 500),
+                value: oats.clamp(10.0, sliderMax),
                 min: 10,
-                max: 500,
-                divisions: 490,
+                max: sliderMax,
+                divisions: (sliderMax - 10).round(),
                 label: oats.toStringAsFixed(0),
                 onChanged: (v) => _setOats(v.roundToDouble()),
               ),
@@ -377,16 +419,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                         padding: const EdgeInsets.only(top: 10),
                         child: Column(
                           children: [
-                            ...baseIngredients.asMap().entries.map((e) {
-                              final b = e.value;
+                            ...drivers.asMap().entries.map((e) {
+                              final d = e.value;
                               return costRow(
-                                b.name,
-                                calc.grams[b.id] ?? 0,
-                                'غ',
-                                calc.costs[b.id] ?? 0,
-                              );
+                                d.name,
+                                calc.grams[d.id] ?? 0,
+                                d.unit,
+                                calc.costs[d.id] ?? 0,
+                              ).stagger(e.key);
                             }),
-                            costRow('زيت جوز هند', calc.grams['oil'] ?? 0, 'مل', calc.costs['oil'] ?? 0),
                             const Divider(height: 18),
                             infoRow('تكلفة الأساس + الزيت', '${fmtInt(calc.baseCost)} ريال'),
                             infoRow('تكلفة النكهة', '${fmtInt(calc.flavourCost)} ريال'),
@@ -405,7 +446,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         // ---- العبوة والربح ----
         sectionTitle('العبوة والربح'),
         DropdownButton<String>(
-          value: packageId,
+          value: widget.store.packages.where((p) => p.id == packageId).length ==
+                  1
+              ? packageId
+              : (widget.store.packages.where((p) => p.id == pkg.id).length == 1
+                  ? pkg.id
+                  : null),
           isExpanded: true,
           items: widget.store.packages
               .map(
@@ -532,7 +578,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
             ],
           ),
-        ),
+        ).stagger(7),
         if (profit < 0)
           const Padding(
             padding: EdgeInsets.only(top: 8),

@@ -76,69 +76,78 @@ class _CustomersScreenState extends State<CustomersScreen> {
           )
         else
           ...widget.store.customers.map((c) {
-            final due = widget.store.orders
-                .where((o) => o.customerId == c.id)
-                .fold(0.0, (s, o) => s + o.remaining);
-            return InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      CustomerDetailScreen(store: widget.store, customer: c),
-                ),
-              ),
+            final due = widget.store.totalRemainingFor(c.id);
+            final phoneText = c.phone.trim().isEmpty ? '—' : c.phone.trim();
+            final locText = c.location.trim().isEmpty ? '—' : c.location.trim();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
               child: HabbaWhiteCard(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: HabbaColors.green.withValues(alpha: 0.12),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedUser,
-                    color: HabbaColors.green,
-                    size: 24,
-                  ),
-                ),
-                title: Text(
-                  c.name,
-                  style: const TextStyle(
-                    fontFamily: 'Cairo',
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                subtitle: Text(
-                  '${c.phone} — ${c.location}\nالباقي عليه: ${fmtInt(due)} ريال',
-                  style: const TextStyle(
-                    fontFamily: 'Cairo',
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                isThreeLine: true,
-                trailing: due > 0
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: HabbaColors.gold.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${fmtInt(due)} ر.ي',
-                          style: const TextStyle(
-                            fontFamily: 'Cairo',
-                            fontWeight: FontWeight.w800,
-                            color: HabbaColors.gold,
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CustomerDetailScreen(
+                            store: widget.store,
+                            customer: c,
                           ),
                         ),
-                      )
-                    : const HugeIcon(
-                        icon: HugeIcons.strokeRoundedCheckmarkCircle01,
+                      );
+                    },
+                    leading: CircleAvatar(
+                      backgroundColor: HabbaColors.green.withValues(alpha: 0.12),
+                      child: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedUser,
                         color: HabbaColors.green,
                         size: 24,
                       ),
+                    ),
+                    title: Text(
+                      c.name.trim().isEmpty ? '—' : c.name.trim(),
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '$phoneText — $locText\nالباقي عليه: ${fmtInt(due)} ريال',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    isThreeLine: true,
+                    trailing: due > 0
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: HabbaColors.gold.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${fmtInt(due)} ر.ي',
+                              style: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontWeight: FontWeight.w800,
+                                color: HabbaColors.gold,
+                              ),
+                            ),
+                          )
+                        : const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCheckmarkCircle01,
+                            color: HabbaColors.green,
+                            size: 24,
+                          ),
+                  ),
+                ),
               ),
-            ),
-            );
+            ).stagger(0);
           }),
       ],
     );
