@@ -259,9 +259,12 @@ class _OrderCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 1) اسم الزبون + الوصفة.
+                      // 1) اسم الزبون + الوصفة — يلتف سطرين عند الطول
+                      // بدل الفيضان (أسماء الوصفات طويلة: «شوكولاتة
+                      // (ميجا + بلجيكي)»).
                       Text(
                         '$customerName — $recipeName',
+                        maxLines: 2,
                         style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontWeight: FontWeight.w800,

@@ -496,20 +496,23 @@ class AppStore {
     return p;
   }
 
-  /// تذكيرات: عملاء عليهم باقي، مكونات منخفضة، طلبات لم توصل
+  /// تذكيرات قصيرة لسطر التنبيهات في الرئيسية (بلا معرّفات طلبات أو
+  /// حالات مطوّلة — التفاصيل الكاملة في شاشتي الطلبات والعملاء).
   List<String> reminders() {
     final out = <String>[];
     for (final o in orders) {
       if (o.remaining > 0) {
         final c = customerById(o.customerId);
+        // معرّف الطلب المختصر يبقى في الرسالة (إصلاح 10أ: معرّف قصير
+        // مثل o1 لا يكسر substring) — يميّز طلبات العميل الواحد.
         final shortId = o.id.length >= 7 ? o.id.substring(1, 7) : o.id;
         out.add(
-          'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ريال (طلب $shortId)',
+          'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ر.ي (طلب $shortId)',
         );
       }
       if (o.status != OrderStatus.delivered) {
         final c = customerById(o.customerId);
-        out.add('طلب لم يوصل بعد: ${c?.name ?? 'عميل'} — ${o.status.label}');
+        out.add('طلب ${c?.name ?? 'عميل'} لم يوصل بعد');
       }
     }
     for (final i in ingredients) {

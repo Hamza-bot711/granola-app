@@ -60,16 +60,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             _KpiTile(
               icon: HugeIcons.strokeRoundedTrendingUp,
-              label: 'المبيعات (${_period.label})',
+              label: 'المبيعات',
               value: '${fmtInt(report.totalSales)} ر.ي',
-              sublabel: '${report.orders.length} طلب في الفترة',
+              sublabel: '${report.orders.length} طلب',
               onTap: () => widget.onNavigate?.call(5), // شاشة الطلبات.
             ).stagger(0),
             _KpiTile(
               icon: HugeIcons.strokeRoundedProfit,
-              label: 'ربح صافي (${_period.label})',
+              label: 'ربح صافي',
               value: '${fmtInt(report.totalProfit)} ر.ي',
-              sublabel: 'تقديري من الحاسبة',
+              sublabel: 'تقديري',
               color: HabbaColors.green,
               onTap: () => widget.onNavigate?.call(1), // الحاسبة = مصدر الربح.
             ).stagger(1),
@@ -85,7 +85,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               icon: HugeIcons.strokeRoundedTruck,
               label: 'التسليمات',
               value: '${report.deliveredCount} مُسلَّمة',
-              sublabel: '${report.pendingCount} متبقية ضمن الفترة',
+              sublabel: '${report.pendingCount} متبقية',
               onTap: () => widget.onNavigate?.call(5), // شاشة الطلبات.
             ).stagger(3),
           ],

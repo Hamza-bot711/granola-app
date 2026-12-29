@@ -1,6 +1,6 @@
 // طبقة مزامنة Appwrite — SyncManager مع fallback ناعم.
 // عند AppwriteConfig.isConfigured=false: الحالة disabled، لا شبكة، لا أخطاء
-// عند الإقلاع. يتفعّل لاحقاً بلصق بيانات حمزة الحقيقية في appwrite_config.dart.
+// عند الإقلاع. يُفعَّل بحقن المفتاح عبر --dart-define=APPWRITE_API_KEY.
 // التدفق المعتمد (واتساب): حمزة يحوّل الأوردر إلى Muse، Muse يقيّده ويرفعه
 // إلى Appwrite، والتطبيق ينزّله بالمزامنة (listDocuments) عند المزامنة.
 //
@@ -49,7 +49,8 @@ class AppwriteSettings {
     required this.databaseId,
   });
 
-  /// القيم الحية من appwrite_config.dart (عناصر نائبة حتى يلصق حمزة بياناته).
+  /// القيم الحية من appwrite_config.dart (المفتاح يُحقن عبر
+  /// --dart-define=APPWRITE_API_KEY؛ فارغ افتراضياً ⇒ غير مفعّلة).
   static const live = AppwriteSettings(
     endpoint: AppwriteConfig.endpoint,
     projectId: AppwriteConfig.projectId,
@@ -57,8 +58,14 @@ class AppwriteSettings {
     databaseId: AppwriteConfig.databaseId,
   );
 
+  /// قاعدة «مفعّل» واحدة مع AppwriteConfig.isConfigured: معرّف مشروع
+  /// ومفتاح غير فارغين وغير نائبين. (قبل إصلاح 2026-12-29 كانت القاعدة
+  /// هنا أضعف — تكتفي بعدم النيابة — فتعتبر المفتاح الفارغ مفعّلاً
+  /// بينما AppwriteConfig يعتبره غير مفعّل.)
   bool get isConfigured =>
+      projectId.isNotEmpty &&
       projectId != 'YOUR_APPWRITE_PROJECT_ID' &&
+      apiKey.isNotEmpty &&
       apiKey != 'YOUR_APPWRITE_API_KEY';
 }
 

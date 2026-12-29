@@ -79,15 +79,19 @@ void main() {
   });
 
   group('AppwriteConfig', () {
-    test('القيم الحية مملوءة (اعتماد حمزة) — isConfigured=true', () {
-      expect(AppwriteConfig.isConfigured, isTrue);
-      expect(AppwriteConfig.projectId, isNot('PROJECT_ID_PLACEHOLDER'));
+    test('isConfigured يتبع وجود المفتاح: بلا define = false، ومعه = true', () {
+      // بلا --dart-define يكون apiKey فارغاً ⇒ غير مفعّل؛ ومع المفتاح
+      // المحقون يكون مفعّلاً. القاعدة نفسها في الحالتين — الاختبار يمر
+      // محلياً بلا مفتاح وفي CI مع المفتاح، دون إضعاف.
+      expect(AppwriteConfig.isConfigured, AppwriteConfig.apiKey.isNotEmpty);
+      expect(AppwriteConfig.projectId, isNotEmpty);
+      expect(AppwriteConfig.projectId, isNot('YOUR_APPWRITE_PROJECT_ID'));
     });
 
-    test('الافتراضي بلا حقن = الإعدادات الحية (مفعّلة)', () {
+    test('الافتراضي بلا حقن يوافق AppwriteConfig (بلا مفتاح = غير مفعّل)', () {
       final mgr = SyncManager(AppStore());
-      expect(mgr.isEnabled, isTrue);
-      expect(AppwriteSettings.live.isConfigured, isTrue);
+      expect(mgr.isEnabled, AppwriteConfig.isConfigured);
+      expect(AppwriteSettings.live.isConfigured, AppwriteConfig.isConfigured);
     });
   });
 }
