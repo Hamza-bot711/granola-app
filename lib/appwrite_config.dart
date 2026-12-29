@@ -1,18 +1,21 @@
-// إعدادات Appwrite — عناصر نائبة (PLACEHOLDERS) فقط.
-// لا توجد بيانات اعتماد حقيقية هنا. عند إنشاء مشروع Appwrite Cloud المجاني:
-// 1. أنشئ مشروعاً في https://cloud.appwrite.io
-// 2. أنشئ قاعدة بيانات باسم granola، وجداول حسب خطة التطبيق §4
-//    (ingredients, recipes, packages, customers, orders, invoices, payments, settings)
-// 3. ضع القيم الحقيقية هنا بدل PLACEHOLDER، ولا تنشرها في مستودع عام.
+// إعدادات Appwrite.
+// المفتاح السري (API Key) يُمرَّر وقت البناء فقط عبر --dart-define،
+// ولا يُكتب في أي ملف داخل المستودع العام:
+//   flutter test/build --dart-define=APPWRITE_API_KEY=<key>
+// في GitHub Actions يُقرأ من Secret باسم APPWRITE_API_KEY (انظر build-apk.yml).
+// نسخة محلية للمفتاح: appwrite_key.txt (غير متتبَّع في Git).
 // طبقة التقارير: دوال تجميع فوق Appwrite تحسب المبيعات والربح والرصيد،
 // لأن قاعدة Appwrite ليست SQL كاملة (انظر granola-app-full-plan.md §2).
 
 class AppwriteConfig {
-  static const String endpoint = 'https://cloud.appwrite.io/v1'; // PLACEHOLDER
+  static const String endpoint = 'https://cloud.appwrite.io/v1';
   static const String projectId = '6b32a612003c80d5d72b';
   static const String databaseId = 'granola';
+
+  /// يُحقن وقت البناء عبر --dart-define=APPWRITE_API_KEY (أو سر GitHub Actions).
+  /// فارغ افتراضياً ⇒ المزامنة معطّلة بنعومة بدل الانهيار.
   static const String apiKey =
-      'standard_114a8125f0acb3a289083cf3cd22ae3f5469bd5bd1e9468283dcfb1e4f402f5921da91d3c4dd39f3724b80e49c2fe888bc9603b1ea29c4a5cc9100162bf13eb19c839f60ab8d645017d7b8e1e912343ee1c4872a2adf67a9d347d5d2ea7de488e1f3b713701cd232a1d1edf66659aaac9af448fb20631c4737dcbc6b587b86ae';
+      String.fromEnvironment('APPWRITE_API_KEY', defaultValue: '');
 
   static const Map<String, String> collections = {
     'ingredients': 'ingredients',
@@ -26,7 +29,9 @@ class AppwriteConfig {
   };
 
   static bool get isConfigured =>
+      projectId.isNotEmpty &&
       projectId != 'YOUR_APPWRITE_PROJECT_ID' &&
+      apiKey.isNotEmpty &&
       apiKey != 'YOUR_APPWRITE_API_KEY';
 }
 

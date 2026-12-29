@@ -20,6 +20,12 @@ class _FakePathProvider extends PathProviderPlatform {
 void main() {
   PathProviderPlatform.instance = _FakePathProvider();
 
+  // اختبار حي: يعمل محلياً وداخل CI فقط عند حقن المفتاح
+  // (--dart-define=APPWRITE_API_KEY أو سر GitHub). بلا مفتاح يُتخطى بنعومة.
+  final liveSkip = AppwriteConfig.apiKey.isEmpty
+      ? 'اختبار حي — يتطلب حقن APPWRITE_API_KEY وقت البناء'
+      : null;
+
   test(
     'live appwrite: الصف الطلب التجريبي موجود ويُقرأ',
     () async {
@@ -37,6 +43,7 @@ void main() {
       print('TEST ORDER => ${row.data}');
       expect(row.$id, '6b336d4a0027dffc3448');
     },
+    skip: liveSkip,
     timeout: const Timeout(Duration(seconds: 40)),
   );
 
@@ -60,6 +67,7 @@ void main() {
       }
       expect(list.total, greaterThanOrEqualTo(1));
     },
+    skip: liveSkip,
     timeout: const Timeout(Duration(seconds: 40)),
   );
 
@@ -86,6 +94,7 @@ void main() {
         );
       }
     },
+    skip: liveSkip,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 }
