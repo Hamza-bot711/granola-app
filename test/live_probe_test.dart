@@ -26,6 +26,9 @@ void main() {
       ? 'اختبار حي — يتطلب حقن APPWRITE_API_KEY وقت البناء'
       : null;
 
+  // ملاحظة: لا تعتمد على معرّف طلب محذوف — الطلبات التجريبية قد تُحذف
+  // من Appwrite (كما حدث في 2026-12-30)، فيفشل الاختبار الحي رغم أن
+  // المزامنة سليمة. الاختبار يقرأ أول طلب موجود فعلاً ثم يتحقق منه.
   test(
     'live appwrite: الصف الطلب التجريبي موجود ويُقرأ',
     () async {
@@ -34,14 +37,24 @@ void main() {
             ..setProject(AppwriteConfig.projectId);
       client.addHeader('X-Appwrite-Key', AppwriteConfig.apiKey);
       final db = TablesDB(client);
+      final list = await db.listRows(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: 'orders',
+      );
+      expect(
+        list.total,
+        greaterThanOrEqualTo(1),
+        reason: 'لا توجد طلبات في Appwrite ليقرأها الاختبار الحي',
+      );
+      final firstId = list.rows.first.$id;
       final row = await db.getRow(
         databaseId: AppwriteConfig.databaseId,
         tableId: 'orders',
-        rowId: '6b336d4a0027dffc3448',
+        rowId: firstId,
       );
       // ignore: avoid_print
       print('TEST ORDER => ${row.data}');
-      expect(row.$id, '6b336d4a0027dffc3448');
+      expect(row.$id, firstId);
     },
     skip: liveSkip,
     timeout: const Timeout(Duration(seconds: 40)),
@@ -78,8 +91,24 @@ void main() {
       // يهيّئ main() Hive — في الاختبار نهيّئه بمسار مؤقت).
       final dir = await Directory.systemTemp.createTemp('habba_e2e');
       Hive.init(dir.path);
-      // مخزن فارغ → syncAll يسحب من Appwrite الحية → الطلب التجريبي يجب
-      // أن يظهر (نقطة 5: اختبار حي بعد المزامنة).
+      // اعرف الطلبات الموجودة فعلاً قبل المزامنة (لا تعتمد على معرّف
+      // محذوف) — مخزن فارغ → syncAll يسحب من Appwrite الحية → الطلبات
+      // الموجودة يجب أن تظهر (نقطة 5: اختبار حي بعد المزامنة).
+      final probeClient =
+          Client(endPoint: AppwriteConfig.endpoint)
+            ..setProject(AppwriteConfig.projectId);
+      probeClient.addHeader('X-Appwrite-Key', AppwriteConfig.apiKey);
+      final probeDb = TablesDB(probeClient);
+      final before = await probeDb.listRows(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: 'orders',
+      );
+      expect(
+        before.total,
+        greaterThanOrEqualTo(1),
+        reason: 'لا توجد طلبات في Appwrite ليسحبها الاختبار الحي',
+      );
+      final expectedIds = before.rows.map((r) => r.$id).toSet();
       final store = AppStore();
       final mgr = SyncManager(store); // الإعدادات الحية افتراضياً.
       final result = await mgr.syncAll();
@@ -88,10 +117,11 @@ void main() {
       // صارم: المزامنة يجب أن تنجح فعلاً — قبول حالة error كان يخفي
       // فشل المزامنة ويجعل الاختبار أخضر ظاهرياً.
       expect(result.state, SyncState.synced);
+      expect(result.pulled, greaterThanOrEqualTo(1));
       expect(
-        store.orders.any((o) => o.id == '6b336d4a0027dffc3448'),
+        store.orders.any((o) => expectedIds.contains(o.id)),
         isTrue,
-        reason: 'الطلب التجريبي يجب أن يُسحب من Appwrite بعد المزامنة',
+        reason: 'الطلبات الموجودة في Appwrite يجب أن تُسحب إلى المخزن بعد المزامنة',
       );
     },
     skip: liveSkip,
