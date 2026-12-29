@@ -41,6 +41,16 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     });
   }
 
+  /// حفظ سعر البيع في المخزن (مصدر واحد للحقيقة في التطبيق كله).
+  void _commitSellPrice() {
+    final pkg = widget.store.packageById(packageId);
+    final parsed = double.tryParse(sellPriceCtrl.text.trim());
+    if (parsed != null && parsed > 0 && parsed != pkg.sellPrice) {
+      widget.store.updatePackageSellPrice(pkg.id, parsed);
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
     oatsCtrl.dispose();
@@ -71,6 +81,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       prices: widget.store.currentPrices,
     );
     final pkg = widget.store.packageById(packageId);
+    final yields = batchYield(calc.finalWeight, widget.store.packages);
     final pack = packCost(calc.pricePerGram, pkg);
     // سعر البيع — القيمة المعدّلة يدوياً أو سعر العبوة الافتراضي.
     final sellPrice =
@@ -216,7 +227,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                       (r) => DropdownMenuItem(
                         value: r.id,
                         child: Text(
-                          r.name + (r.isPlaceholder ? ' (قيد التحديد)' : ''),
+                          r.name,
                           style: const TextStyle(fontFamily: 'Cairo'),
                         ),
                       ),
@@ -378,6 +389,57 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        // ---- الوزن النهائي والعائد — ظاهر دائماً ----
+        HabbaWhiteCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'الوزن النهائي والعائد',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 4),
+              infoRow('الوزن النهائي', '${fmt(calc.finalWeight, 1)} غ'),
+              ...widget.store.packages.map((p) {
+                final count = yields[p] ?? 0;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(
+                    '${p.name} (${fmt(p.capacityGrams, 0)}غ): $count عبوة',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: HabbaColors.green,
+                    ),
+                  ),
+                );
+              }),
+              const Divider(height: 16),
+              ...drivers.map((d) {
+                final grams = calc.grams[d.id] ?? 0;
+                final cost = calc.costs[d.id] ?? 0;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '${d.name}: ${fmt(grams, 1)} ${d.unit} — ${fmtInt(cost)} ريال',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: HabbaColors.ink,
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         // ---- مكونات الأساس — قابلة للإخفاء بسهم ----
         HabbaWhiteCard(
           child: Column(
@@ -475,52 +537,74 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         ),
         const SizedBox(height: 10),
         infoRow('تكلفة العبوة (مكونات + عبوة)', '${fmtInt(pack)} ريال'),
-        // سعر البيع — قابل للتعديل.
+        // سعر البيع — قابل للتعديل ويُحفظ في المخزن.
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Expanded(
-                child: Text(
-                  'سعر البيع (قابل للتعديل)',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 120,
-                child: TextField(
-                  controller: sellPriceCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                  ],
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: fmtInt(pkg.sellPrice),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: HabbaColors.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: HabbaColors.border),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'سعر البيع (قابل للتعديل)',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
                     ),
                   ),
-                  onChanged: (_) => setState(() {}),
-                ),
+                  SizedBox(
+                    width: 120,
+                    child: TextField(
+                      controller: sellPriceCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                      textAlign: TextAlign.center,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: fmtInt(pkg.sellPrice),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: HabbaColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: HabbaColors.border),
+                        ),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      onEditingComplete: () {
+                        _commitSellPrice();
+                        FocusScope.of(context).unfocus();
+                      },
+                      onSubmitted: (_) => _commitSellPrice(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'ريال',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
+              const SizedBox(height: 4),
               const Text(
-                'ريال',
+                'يُحفظ سعر العبوة في كل التطبيق (الطلبات والحاسبة)',
                 style: TextStyle(
                   fontFamily: 'Cairo',
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w600,
+                  color: HabbaColors.muted,
                 ),
               ),
             ],

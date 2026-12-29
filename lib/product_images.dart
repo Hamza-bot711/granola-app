@@ -146,6 +146,35 @@ class ProductImageStore extends ChangeNotifier {
     }
   }
 
+  /// حذف الصورة عند الفهرس [index] من المفتاح [key] ومن القرص.
+  Future<bool> removeImageAt(String key, int index) async {
+    try {
+      final paths = _paths[key];
+      final bytes = _bytes[key];
+      if (paths == null || bytes == null) return false;
+      if (index < 0 || index >= paths.length || index >= bytes.length) {
+        return false;
+      }
+      final path = paths.removeAt(index);
+      bytes.removeAt(index);
+      if (paths.isEmpty || bytes.isEmpty) {
+        _paths.remove(key);
+        _bytes.remove(key);
+      }
+      try {
+        final file = File(path);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (_) {}
+      await _persistIndex();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _persistIndex() async {
     try {
       // صورة واحدة ← نص (توافق قديم)؛ أكثر ← قائمة.

@@ -57,13 +57,11 @@ class Recipe {
   String name;
   final List<FlavourItem> flavour; // النكهة (فارغة = سادة)
   final double finalWeightPer200gBase; // الوزن النهائي لكل 200غ أساس
-  final bool isPlaceholder; // زعتر: كمية وسعر لم يحددا بعد
   Recipe({
     required this.id,
     required this.name,
     required this.flavour,
     required this.finalWeightPer200gBase,
-    this.isPlaceholder = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -71,7 +69,6 @@ class Recipe {
     'name': name,
     'flavour': flavour.map((f) => f.toJson()).toList(),
     'finalWeightPer200gBase': finalWeightPer200gBase,
-    'isPlaceholder': isPlaceholder,
   };
 
   factory Recipe.fromJson(Map<String, dynamic> j) => Recipe(
@@ -81,7 +78,6 @@ class Recipe {
         .map((e) => FlavourItem.fromJson(e as Map<String, dynamic>))
         .toList(),
     finalWeightPer200gBase: (j['finalWeightPer200gBase'] as num).toDouble(),
-    isPlaceholder: j['isPlaceholder'] as bool? ?? false,
   );
 }
 

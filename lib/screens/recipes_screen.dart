@@ -52,26 +52,29 @@ class RecipesScreen extends StatelessWidget {
           prices: store.currentPrices,
         );
         final imgKey = ProductImageStore.recipeKey(r.id);
-        final hasImages = imgStore.hasImages(imgKey);
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: AnimatedBuilder(
             animation: imgStore,
-            builder: (context, _) => HabbaWhiteCard(
-              child: Column(
-                children: [
-                  // سلايدات الصور — تظهر فقط عند وجود صور.
-                  if (hasImages) _RecipeCarousel(recipeId: r.id),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    leading: hasImages
-                        ? null
-                        : Container(
-                            width: 52,
-                            height: 52,
+            builder: (context, _) {
+              final hasImages = imgStore.hasImages(imgKey);
+              return HabbaWhiteCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // سلايدات الصور — تظهر فقط عند وجود صور.
+                    if (hasImages) ...[
+                      _RecipeCarousel(recipeId: r.id),
+                      const SizedBox(height: 10),
+                    ],
+                    // صف العنوان: اسم الوصفة بكامل العرض دون تزاحم مع الأزرار.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (!hasImages) ...[
+                          Container(
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(
                               color:
                                   HabbaColors.green.withValues(alpha: 0.12),
@@ -81,70 +84,95 @@ class RecipesScreen extends StatelessWidget {
                               child: HugeIcon(
                                 icon: HugeIcons.strokeRoundedCookingPot,
                                 color: HabbaColors.green,
-                                size: 26,
+                                size: 24,
                               ),
                             ),
                           ),
-                    title: Text(
-                      r.name +
-                          (r.isPlaceholder ? '  (قيد التحديد)' : ''),
-                      style: HabbaTextStyles.heading.copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                    subtitle: Text(
-                      '${fmt(calc.pricePerGram, 2)} ريال/غ — '
-                      'الوزن النهائي ${fmt(calc.finalWeight, 0)} غ',
-                      style: HabbaTextStyles.caption,
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedPencilEdit01,
-                            color: HabbaColors.gold,
-                            size: 22,
-                          ),
-                          tooltip: 'تعديل',
-                          onPressed: () =>
-                              showRecipeEditor(context, store, existing: r),
-                        ),
-                        IconButton(
-                          icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedCamera01,
-                            color: HabbaColors.green,
-                            size: 22,
-                          ),
-                          tooltip: 'إضافة صور',
-                          onPressed: () async {
-                            final ok =
-                                await imgStore.pickMultiAndSave(imgKey);
-                            if (context.mounted && !ok) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'لم تُضف الصورة — تحقق من الصلاحية.',
-                                    style: TextStyle(fontFamily: 'Cairo'),
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                        Text(
-                          fmtInt(calc.totalCost),
-                          style: HabbaTextStyles.money.copyWith(
-                            color: HabbaColors.green,
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: Text(
+                            r.name,
+                            maxLines: 2,
+                            softWrap: true,
+                            style: HabbaTextStyles.heading.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ).animate().fadeIn(duration: 200.ms),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${fmt(calc.pricePerGram, 2)} ريال/غ — '
+                      'الوزن النهائي ${fmt(calc.finalWeight, 0)} غ',
+                      softWrap: true,
+                      style: HabbaTextStyles.caption,
+                    ),
+                    const SizedBox(height: 8),
+                    const Divider(height: 1),
+                    const SizedBox(height: 4),
+                    // صف الإجراءات السفلي: تعديل + إضافة صور + التكلفة الكلية.
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const HugeIcon(
+                                icon: HugeIcons.strokeRoundedPencilEdit01,
+                                color: HabbaColors.gold,
+                                size: 22,
+                              ),
+                              tooltip: 'تعديل',
+                              onPressed: () =>
+                                  showRecipeEditor(context, store, existing: r),
+                            ),
+                            IconButton(
+                              icon: const HugeIcon(
+                                icon: HugeIcons.strokeRoundedCamera01,
+                                color: HabbaColors.green,
+                                size: 22,
+                              ),
+                              tooltip: 'إضافة صور',
+                              onPressed: () async {
+                                final ok =
+                                    await imgStore.pickMultiAndSave(imgKey);
+                                if (context.mounted && !ok) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'لم تُضف الصورة — تحقق من الصلاحية.',
+                                        style: TextStyle(fontFamily: 'Cairo'),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Text(
+                              '${fmtInt(calc.totalCost)} ريال',
+                              maxLines: 1,
+                              style: HabbaTextStyles.money.copyWith(
+                                color: HabbaColors.green,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ).animate().fadeIn(duration: 200.ms);
+            },
           ),
         );
       },

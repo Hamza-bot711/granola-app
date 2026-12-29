@@ -85,6 +85,7 @@ flutter:
 
   assets:
     - assets/logo-habba-only.png
+    - assets/logo-habba-white.png
     - assets/logo-habba-icon.png
     - assets/hero-packs.jpg
     - assets/hero-bowl.jpg

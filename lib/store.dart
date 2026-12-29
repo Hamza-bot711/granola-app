@@ -387,17 +387,23 @@ class AppStore {
     required String name,
     required List<FlavourItem> flavour,
     required double finalWeightPer200gBase,
-    bool isPlaceholder = false,
   }) {
     final rid = id ?? 'custom${DateTime.now().millisecondsSinceEpoch}';
     final idx = recipes.indexWhere((r) => r.id == rid);
-    final r = Recipe(
+    final draft = Recipe(
       id: rid,
       name: name,
       flavour: flavour,
       finalWeightPer200gBase: finalWeightPer200gBase,
-      isPlaceholder: isPlaceholder,
     );
+    final r = finalWeightPer200gBase <= 0
+        ? Recipe(
+            id: rid,
+            name: name,
+            flavour: flavour,
+            finalWeightPer200gBase: recipeDryWeight(draft),
+          )
+        : draft;
     if (idx >= 0) {
       recipes[idx] = r;
     } else {
@@ -443,6 +449,22 @@ class AppStore {
     _persist();
   }
 
+  /// تحديث سعر بيع عبوة واحدة (مصدر واحد لسعر البيع) مع الحفظ.
+  void updatePackageSellPrice(String packageId, double sellPrice) {
+    final pkg = packageByIdOrNull(packageId);
+    if (pkg == null) return;
+    pkg.sellPrice = sellPrice;
+    _persist();
+  }
+
+  /// تحديث سعر الجرام/المل لمكوّن واحد مع الحفظ.
+  void updateIngredientPrice(String ingredientId, double pricePerGram) {
+    final ing = ingredientById(ingredientId);
+    if (ing == null) return;
+    ing.pricePerGram = pricePerGram;
+    _persist();
+  }
+
   /// فاتورة جديدة: تحدّث سعر الجرام وتضيف الكمية للمخزون تلقائياً.
   void addInvoice(
     String ingredientId,
@@ -472,6 +494,25 @@ class AppStore {
   }
 
   // ---- التقارير ----
+  /// يتحقق إن كان التاريخ في اليوم الحالي (بالتوقيت المحلي).
+  static bool isToday(DateTime d) {
+    final local = d.toLocal();
+    final now = DateTime.now();
+    return local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+  }
+
+  double get todaySales => orders
+      .where((o) => isToday(o.createdAt))
+      .fold(0.0, (s, o) => s + o.sellTotal);
+  double get todayPaid => orders
+      .where((o) => isToday(o.createdAt))
+      .fold(0.0, (s, o) => s + o.paid);
+  double get todayRemaining => orders
+      .where((o) => isToday(o.createdAt))
+      .fold(0.0, (s, o) => s + o.remaining);
+
   double get totalSales => orders.fold(0, (s, o) => s + o.sellTotal);
   double get totalPaid => orders.fold(0, (s, o) => s + o.paid);
   double get totalRemaining => orders.fold(0, (s, o) => s + o.remaining);

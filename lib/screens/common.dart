@@ -26,21 +26,35 @@ Widget infoRow(String label, String value) => Padding(
   child: Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      Text(
-        label,
-        style: const TextStyle(
-          fontFamily: 'Cairo',
-          fontSize: 15,
-          fontWeight: FontWeight.w600, // نص جسم — w600–700
+      Expanded(
+        flex: 3,
+        child: Text(
+          label,
+          maxLines: 2,
+          softWrap: true,
+          style: const TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 15,
+            fontWeight: FontWeight.w600, // نص جسم — w600–700
+          ),
         ),
       ),
-      Text(
-        value,
-        style: const TextStyle(
-          fontFamily: 'Cairo',
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
-          color: HabbaColors.green,
+      const SizedBox(width: 12),
+      Flexible(
+        flex: 2,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerEnd,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: HabbaColors.green,
+            ),
+          ),
         ),
       ),
     ],

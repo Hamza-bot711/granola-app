@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import 'calculator.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'store.dart';
@@ -143,6 +144,7 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                         ),
                       ] else ...[
                         DropdownButtonFormField<String>(
+                          isExpanded: true,
                           initialValue: customerId != null &&
                                   store.customers
                                           .where((c) => c.id == customerId)
@@ -158,7 +160,9 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                               const InputDecoration(labelText: 'العميل'),
                           items: store.customers
                               .map((c) => DropdownMenuItem<String>(
-                                  value: c.id, child: Text(c.name)))
+                                  value: c.id,
+                                  child: Text(c.name,
+                                      overflow: TextOverflow.ellipsis)))
                               .toList(),
                           onChanged: (v) =>
                               setSheetState(() => customerId = v),
@@ -166,6 +170,7 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                       ],
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: store.recipes
                                     .where((r) => r.id == recipeId)
                                     .length ==
@@ -181,8 +186,8 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                         items: store.recipes
                             .map((r) => DropdownMenuItem(
                                 value: r.id,
-                                child: Text(r.name +
-                                    (r.isPlaceholder ? ' (قيد التحديد)' : ''))))
+                                child: Text(r.name,
+                                    overflow: TextOverflow.ellipsis)))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setSheetState(() => recipeId = v);
@@ -190,6 +195,7 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: store.packages
                                     .where((p) => p.id == packageId)
                                     .length ==
@@ -206,7 +212,8 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                             .map((p) => DropdownMenuItem(
                                 value: p.id,
                                 child: Text(
-                                    '${p.name} — ${p.capacityGrams}غ — ${p.sellPrice} ريال')))
+                                    '${p.name} — ${fmtInt(p.capacityGrams)}غ — ${fmtInt(p.sellPrice)} ر.ي',
+                                    overflow: TextOverflow.ellipsis)))
                             .toList(),
                         onChanged: (v) {
                           if (v == null) return;
@@ -279,7 +286,7 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                       const SizedBox(height: 6),
                       Text(
                           'الباقي بعد الحفظ: '
-                          '${(sellPreview - _parseNum(paidCtrl.text)).toStringAsFixed(0)} ريال',
+                          '${fmtInt(sellPreview - _parseNum(paidCtrl.text))} ريال',
                           style: const TextStyle(
                               fontFamily: 'Cairo',
                               fontWeight: FontWeight.w800,
@@ -424,7 +431,7 @@ Future<void> showPaymentSheet(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                      'الباقي الحالي: ${order.remaining.toStringAsFixed(0)} ريال',
+                      'الباقي الحالي: ${fmtInt(order.remaining)} ريال',
                       style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontWeight: FontWeight.w800,
@@ -508,6 +515,7 @@ Future<void> showInvoiceForm(BuildContext context, AppStore store) {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: store.ingredients
                                   .where((i) => i.id == ingredientId)
                                   .length ==
@@ -523,7 +531,8 @@ Future<void> showInvoiceForm(BuildContext context, AppStore store) {
                           .map((i) => DropdownMenuItem(
                               value: i.id,
                               child: Text(
-                                  '${i.name} (${i.pricePerGram}/${i.unit})')))
+                                  '${i.name} (${fmt(i.pricePerGram, 2)}/${i.unit})',
+                                  overflow: TextOverflow.ellipsis)))
                           .toList(),
                       onChanged: (v) {
                         if (v != null) setSheetState(() => ingredientId = v);
@@ -614,22 +623,47 @@ Future<void> showInvoiceForm(BuildContext context, AppStore store) {
 class _FlavourRow {
   String ingredientId;
   final TextEditingController grams;
-  _FlavourRow(this.ingredientId, this.grams);
+  final TextEditingController price;
+  _FlavourRow(this.ingredientId, this.grams, this.price);
 }
 
 Future<void> showRecipeEditor(
     BuildContext context, AppStore store,
     {Recipe? existing}) {
+  String priceTextFor(String ingredientId) {
+    final p = store.ingredientById(ingredientId)?.pricePerGram ?? 0;
+    if (p <= 0) return '0';
+    return p == p.roundToDouble() ? p.toStringAsFixed(0) : fmt(p, 2);
+  }
+
   final nameCtrl =
       TextEditingController(text: existing?.name ?? '');
   final weightCtrl = TextEditingController(
-      text: (existing?.finalWeightPer200gBase ?? 200).toStringAsFixed(0));
-  bool placeholder = existing?.isPlaceholder ?? false;
+      text: existing != null
+          ? existing.finalWeightPer200gBase.toStringAsFixed(0)
+          : '');
   final rows = <_FlavourRow>[
     for (final f in existing?.flavour ?? const <FlavourItem>[])
-      _FlavourRow(f.ingredientId,
-          TextEditingController(text: f.gramsPer200gBase.toStringAsFixed(0))),
+      _FlavourRow(
+        f.ingredientId,
+        TextEditingController(text: f.gramsPer200gBase.toStringAsFixed(0)),
+        TextEditingController(text: priceTextFor(f.ingredientId)),
+      ),
   ];
+
+  double computedWeight() {
+    final draft = Recipe(
+      id: existing?.id ?? '',
+      name: nameCtrl.text.trim(),
+      flavour: [
+        for (final r in rows)
+          if (_parseNum(r.grams.text) > 0)
+            FlavourItem(r.ingredientId, _parseNum(r.grams.text)),
+      ],
+      finalWeightPer200gBase: 0,
+    );
+    return recipeDryWeight(draft);
+  }
 
   return showModalBottomSheet(
     context: context,
@@ -663,75 +697,86 @@ Future<void> showRecipeEditor(
                       keyboardType: _numKeyboard,
                       inputFormatters: [_numberFormatter],
                       decoration: InputDecoration(
-                          labelText: 'الوزن النهائي لكل 200غ أساس '
-                              '(الافتراضي ${existing?.finalWeightPer200gBase ?? 200})',
+                          labelText: 'الوزن النهائي للوصفة (غ)',
                           helperText:
-                              'وزن المنتج بعد التحميص لكل دفعة أساس 200غ'),
+                              'المحسوب من المكونات: ${fmtInt(computedWeight())} غ — اتركه فارغاً لاستخدام المحسوب',
+                          helperMaxLines: 2),
                     ),
                     const SizedBox(height: 12),
-                    SwitchListTile(
-                      value: placeholder,
-                      onChanged: (v) =>
-                          setSheetState(() => placeholder = v),
-                      activeThumbColor: HabbaColors.gold,
-                      title: const Text('قيد التحديد (كمية وسعر لم يحددا بعد)',
-                          style: TextStyle(
-                              fontFamily: 'Cairo',
-                              fontWeight: FontWeight.w800)),
-                      contentPadding: EdgeInsets.zero,
-                    ),
                     const Divider(),
                     ...rows.asMap().entries.map((e) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(children: [
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                initialValue: store.ingredients
-                                            .where((i) =>
-                                                i.id == e.value.ingredientId)
-                                            .length ==
-                                        1
-                                    ? e.value.ingredientId
-                                    : null,
-                                hint: const Text(
-                                  'اختر المكوّن',
-                                  style: TextStyle(fontFamily: 'Cairo'),
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(children: [
+                                Expanded(
+                                  child: DropdownButtonFormField<String>(
+                                    initialValue: store.ingredients
+                                                .where((i) =>
+                                                    i.id ==
+                                                    e.value.ingredientId)
+                                                .length ==
+                                            1
+                                        ? e.value.ingredientId
+                                        : null,
+                                    hint: const Text(
+                                      'اختر المكوّن',
+                                      style: TextStyle(fontFamily: 'Cairo'),
+                                    ),
+                                    decoration: const InputDecoration(
+                                        labelText: 'المكوّن'),
+                                    isExpanded: true,
+                                    items: store.ingredients
+                                        .map((i) => DropdownMenuItem(
+                                            value: i.id,
+                                            child: Text(i.name,
+                                                overflow:
+                                                    TextOverflow.ellipsis)))
+                                        .toList(),
+                                    onChanged: (v) {
+                                      if (v != null) {
+                                        setSheetState(() {
+                                          e.value.ingredientId = v;
+                                          e.value.price.text = priceTextFor(v);
+                                        });
+                                      }
+                                    },
+                                  ),
                                 ),
-                                decoration: const InputDecoration(
-                                    labelText: 'المكوّن'),
-                                isExpanded: true,
-                                items: store.ingredients
-                                    .map((i) => DropdownMenuItem(
-                                        value: i.id,
-                                        child: Text(i.name)))
-                                    .toList(),
-                                onChanged: (v) {
-                                  if (v != null) {
-                                    setSheetState(
-                                        () => e.value.ingredientId = v);
-                                  }
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              width: 90,
-                              child: TextField(
-                                controller: e.value.grams,
-                                keyboardType: _numKeyboard,
-                                inputFormatters: [_numberFormatter],
-                                decoration: const InputDecoration(
-                                    labelText: 'جرام'),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const HugeIcon(
-                                  icon: HugeIcons.strokeRoundedDelete02,
-                                  color: Colors.red, size: 22),
-                              onPressed: () => setSheetState(
-                                  () => rows.removeAt(e.key)),
-                            ),
-                          ]),
+                                IconButton(
+                                  icon: const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedDelete02,
+                                      color: Colors.red, size: 22),
+                                  onPressed: () => setSheetState(
+                                      () => rows.removeAt(e.key)),
+                                ),
+                              ]),
+                              const SizedBox(height: 8),
+                              Row(children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: e.value.grams,
+                                    keyboardType: _numKeyboard,
+                                    inputFormatters: [_numberFormatter],
+                                    decoration: const InputDecoration(
+                                        labelText: 'جرام'),
+                                    onChanged: (_) => setSheetState(() {}),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    controller: e.value.price,
+                                    keyboardType: _numKeyboard,
+                                    inputFormatters: [_numberFormatter],
+                                    decoration: const InputDecoration(
+                                        labelText: 'سعر الغرام'),
+                                  ),
+                                ),
+                              ]),
+                            ],
+                          ),
                         )),
                     TextButton.icon(
                       icon: const HugeIcon(
@@ -745,7 +790,11 @@ Future<void> showRecipeEditor(
                         final id = store.ingredients.isNotEmpty
                             ? store.ingredients.first.id
                             : 'oats';
-                        rows.add(_FlavourRow(id, TextEditingController()));
+                        rows.add(_FlavourRow(
+                          id,
+                          TextEditingController(),
+                          TextEditingController(text: priceTextFor(id)),
+                        ));
                       }),
                     ),
                     const SizedBox(height: 10),
@@ -756,12 +805,19 @@ Future<void> showRecipeEditor(
                       label: Text(
                           existing == null ? 'إضافة الوصفة' : 'حفظ التعديلات'),
                       onPressed: () => _submit(context, () async {
-                        final flavour = <FlavourItem>[
-                          for (final r in rows)
-                            if (_parseNum(r.grams.text) > 0)
-                              FlavourItem(r.ingredientId,
-                                  _parseNum(r.grams.text)),
-                        ];
+                        final flavour = <FlavourItem>[];
+                        for (final r in rows) {
+                          final g = _parseNum(r.grams.text);
+                          if (g > 0) {
+                            flavour.add(FlavourItem(r.ingredientId, g));
+                            final enteredPrice = _parseNum(r.price.text);
+                            if (enteredPrice > 0) {
+                              store.updateIngredientPrice(
+                                  r.ingredientId, enteredPrice);
+                            }
+                          }
+                        }
+                        final enteredWeight = _parseNum(weightCtrl.text, 0);
                         store.upsertRecipe(
                           id: existing?.id,
                           name: nameCtrl.text.trim().isEmpty
@@ -769,8 +825,7 @@ Future<void> showRecipeEditor(
                               : nameCtrl.text.trim(),
                           flavour: flavour,
                           finalWeightPer200gBase:
-                              _parseNum(weightCtrl.text, 200),
-                          isPlaceholder: placeholder,
+                              enteredWeight > 0 ? enteredWeight : 0,
                         );
                       }),
                     ),
@@ -797,7 +852,9 @@ Future<void> showPackageEditor(
   final buyCtrl =
       TextEditingController(text: (existing?.packagePrice ?? 0).toStringAsFixed(0));
   final sellCtrl = TextEditingController(
-      text: (existing?.sellPrice ?? 5000).toStringAsFixed(0));
+      text: existing != null
+          ? existing.sellPrice.toStringAsFixed(0)
+          : '');
 
   return showModalBottomSheet(
     context: context,

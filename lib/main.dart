@@ -3,6 +3,8 @@
 // عربي RTL بالكامل. الخطة الكاملة: ../granola-app-full-plan.md
 // الأسعار: ../granola-pricing.md (فواتير 27 ديسمبر 2026)
 
+import 'dart:async';
+
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -56,15 +58,18 @@ class HabbaApp extends StatefulWidget {
   State<HabbaApp> createState() => _HabbaAppState();
 }
 
-class _HabbaAppState extends State<HabbaApp> {
+class _HabbaAppState extends State<HabbaApp> with WidgetsBindingObserver {
   late final AppStore store = widget.store ?? AppStore();
   late bool _storeReady;
   bool _showSplash = true;
   int _index = 0;
+  Timer? _syncTimer;
+  bool _syncInFlight = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _storeReady = widget.store != null;
     if (widget.store == null) {
       store.load().then((_) {
@@ -79,9 +84,32 @@ class _HabbaAppState extends State<HabbaApp> {
         if (mounted) setState(() {});
       });
     }
+    // مزامنة دورية كل 60 ثانية (دون تداخل) عند تفعيل Appwrite.
+    _syncTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => _runAutoSync(),
+    );
     // الوضع الليلي: استرجاع التفضيل المحفوظ + الاستماع للتبديل.
     habbaThemeMode.addListener(_onThemeModeChanged);
     _loadThemeMode();
+  }
+
+  Future<void> _runAutoSync() async {
+    if (!AppwriteConfig.isConfigured || _syncInFlight) return;
+    _syncInFlight = true;
+    try {
+      await SyncManager(store).syncAll();
+    } finally {
+      _syncInFlight = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _runAutoSync();
+    }
   }
 
   void _onThemeModeChanged() {
@@ -99,6 +127,8 @@ class _HabbaAppState extends State<HabbaApp> {
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     habbaThemeMode.removeListener(_onThemeModeChanged);
     super.dispose();
   }
@@ -160,11 +190,20 @@ class _HabbaAppState extends State<HabbaApp> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Image.asset(
-                        'assets/logo-habba-icon.png',
+                        'assets/logo-habba-white.png',
                         width: 38,
                         height: 38,
                         fit: BoxFit.contain,
                         cacheWidth: 114, // 3× — فك ترميز أصغر عند التمرير.
+                        errorBuilder: (c, e, s) => const Text(
+                          'حَبّة',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: HabbaColors.cream,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Text(_titles[_index]),

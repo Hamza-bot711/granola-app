@@ -11,23 +11,58 @@ import '../forms.dart';
 import '../models.dart';
 import '../notifications.dart';
 import '../store.dart';
+import '../sync_manager.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'customer_detail.dart';
 
-class OrdersScreen extends StatelessWidget {
+class OrdersScreen extends StatefulWidget {
   final AppStore store;
   const OrdersScreen({super.key, required this.store});
 
-  static const _tabs = <OrderStatus?>[null, OrderStatus.newOrder, OrderStatus.ready, OrderStatus.delivered];
+  @override
+  State<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+class _OrdersScreenState extends State<OrdersScreen> {
+  static const _tabs = <OrderStatus?>[
+    null,
+    OrderStatus.newOrder,
+    OrderStatus.ready,
+    OrderStatus.delivered,
+  ];
+
+  bool _syncing = false;
 
   int _countOf(OrderStatus? s) => s == null
-      ? store.orders.length
-      : store.orders.where((o) => o.status == s).length;
+      ? widget.store.orders.length
+      : widget.store.orders.where((o) => o.status == s).length;
 
   String _tabLabel(OrderStatus? s) {
     final n = _countOf(s);
     return s == null ? 'الكل ($n)' : '${s.label} ($n)';
+  }
+
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    late final SyncResult result;
+    try {
+      result = await SyncManager(widget.store).syncAll();
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.message,
+          style: const TextStyle(fontFamily: 'Cairo'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -38,7 +73,29 @@ class OrdersScreen extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: sectionTitle('الطلبات'),
+            child: Row(
+              children: [
+                Expanded(child: sectionTitle('الطلبات')),
+                IconButton(
+                  tooltip: 'مزامنة الآن',
+                  onPressed: _syncing ? null : _syncNow,
+                  icon: _syncing
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: HabbaColors.green,
+                          ),
+                        )
+                      : const HugeIcon(
+                          icon: HugeIcons.strokeRoundedRefresh,
+                          color: HabbaColors.green,
+                          size: 22,
+                        ),
+                ),
+              ],
+            ),
           ),
           // تبويبات واحدة يتنقل بينها بالضغط أو بالسحب (أسهم/خيارات).
           Container(
@@ -74,7 +131,12 @@ class OrdersScreen extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                for (final s in _tabs) _OrdersTab(store: store, filter: s),
+                for (final s in _tabs)
+                  _OrdersTab(
+                    store: widget.store,
+                    filter: s,
+                    onRefresh: _syncNow,
+                  ),
               ],
             ),
           ),
@@ -87,10 +149,15 @@ class OrdersScreen extends StatelessWidget {
 /// محتوى تبويب واحد: قائمة طلبات هذه الحالة (builder كسول للتمرير السريع)
 /// + حالة فارغة + تذييل زر «طلب جديد» وملاحظة الأوردرات من واتساب.
 class _OrdersTab extends StatelessWidget {
-  const _OrdersTab({required this.store, required this.filter});
+  const _OrdersTab({
+    required this.store,
+    required this.filter,
+    required this.onRefresh,
+  });
 
   final AppStore store;
   final OrderStatus? filter;
+  final Future<void> Function() onRefresh;
 
   List<OrderItem> get _orders => filter == null
       ? store.orders
@@ -102,33 +169,41 @@ class _OrdersTab extends StatelessWidget {
     final showEmpty = orders.isEmpty;
     // builder كسول: لا يُبنى إلا المرئي + هامش التمرير — تمرير سريع.
     // التذييل (زر طلب جديد + ملاحظة واتساب) هو العنصر الأخير دائماً.
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: showEmpty ? 2 : orders.length + 1,
-      itemBuilder: (context, i) {
-        if (showEmpty) {
-          if (i == 0) {
-            return store.customers.isEmpty
-                ? EmptyState(
-                    icon: HugeIcons.strokeRoundedUserGroup,
-                    message: 'لا عملاء بعد — سجّل طلباً وسيتيح النموذج إضافة عميل.',
-                    ctaLabel: 'تسجيل طلب جديد',
-                    onCta: () => showOrderForm(context, store),
-                  )
-                : EmptyState(
-                    icon: HugeIcons.strokeRoundedReceipt,
-                    message: filter == null
-                        ? 'لا توجد طلبات بعد — سجّل أول طلب.'
-                        : 'لا توجد طلبات بهذه الحالة.',
-                    ctaLabel: filter == null ? 'تسجيل طلب جديد' : null,
-                    onCta: filter == null ? () => showOrderForm(context, store) : null,
-                  );
+    return RefreshIndicator(
+      color: HabbaColors.green,
+      onRefresh: onRefresh,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: showEmpty ? 2 : orders.length + 1,
+        itemBuilder: (context, i) {
+          if (showEmpty) {
+            if (i == 0) {
+              return store.customers.isEmpty
+                  ? EmptyState(
+                      icon: HugeIcons.strokeRoundedUserGroup,
+                      message:
+                          'لا عملاء بعد — سجّل طلباً وسيتيح النموذج إضافة عميل.',
+                      ctaLabel: 'تسجيل طلب جديد',
+                      onCta: () => showOrderForm(context, store),
+                    )
+                  : EmptyState(
+                      icon: HugeIcons.strokeRoundedReceipt,
+                      message: filter == null
+                          ? 'لا توجد طلبات بعد — سجّل أول طلب.'
+                          : 'لا توجد طلبات بهذه الحالة.',
+                      ctaLabel: filter == null ? 'تسجيل طلب جديد' : null,
+                      onCta: filter == null
+                          ? () => showOrderForm(context, store)
+                          : null,
+                    );
+            }
+            return _footer(context);
           }
-          return _footer(context);
-        }
-        if (i == orders.length) return _footer(context);
-        return _OrderCard(store: store, order: orders[i]);
-      },
+          if (i == orders.length) return _footer(context);
+          return _OrderCard(store: store, order: orders[i]);
+        },
+      ),
     );
   }
 

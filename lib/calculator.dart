@@ -60,6 +60,20 @@ class CalcResult {
   });
 }
 
+/// الوزن الجاف المرجعي للوصفة لكل 200غ أساس (الأساس + مكونات النكهة، بدون الزيت).
+double recipeDryWeight(Recipe r) =>
+    r.flavour.fold(baseRefGrams, (sum, f) => sum + f.gramsPer200gBase);
+
+/// عدد العبوات الكاملة التي تنتجها دفعة بوزن نهائي معيّن لكل عبوة.
+Map<Package, int> batchYield(double finalWeight, List<Package> packages) {
+  final out = <Package, int>{};
+  for (final pkg in packages) {
+    if (pkg.capacityGrams <= 0) continue;
+    out[pkg] = finalWeight <= 0 ? 0 : (finalWeight / pkg.capacityGrams).floor();
+  }
+  return out;
+}
+
 /// يحسب دفعة كاملة لوصفة معينة، بناءً على كمية الشوفان المطلوبة.
 /// [oatsGrams] كمية الشوفان بالجرام (الافتراضي 50). [prices] أسعار الجرام
 /// الحالية (من الفواتير) — إن تغيّرت الأسعار، تتغير كل الحسابات تلقائياً.
@@ -94,7 +108,7 @@ CalcResult calculateBatch({
     flavourCost += g * price;
   }
   final totalCost = baseCost + flavourCost;
-  final finalWeight = recipe.finalWeightPer200gBase * factor;
+  final finalWeight = recipeDryWeight(recipe) * factor;
   return CalcResult(
     oatsGrams: oatsGrams,
     factor: factor,
@@ -225,13 +239,7 @@ List<Recipe> defaultRecipes() => [
     ],
     finalWeightPer200gBase: 345,
   ),
-  Recipe(
-    id: 'zaatar',
-    name: 'زعتر (قيد التحديد)',
-    flavour: [],
-    finalWeightPer200gBase: 200,
-    isPlaceholder: true,
-  ),
+  Recipe(id: 'zaatar', name: 'زعتر', flavour: [], finalWeightPer200gBase: 200),
 ];
 
 /// العبوات الافتراضية (من granola-pricing.md §5)
