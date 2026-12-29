@@ -133,6 +133,8 @@ class SyncManager {
       }
 
       // سحب الطلبات (أوردرات واتساب المرفوعة من Muse) ودمج الجديد فقط.
+      // fromJson متسامح: صفوف ناقصة الحقول (مثل الطلب التجريبي) تُسحب
+      // أيضاً بدل تخطيها — البطاقة تعرض «عميل» لغياب الزبون.
       var pulled = 0;
       try {
         final list = await db.listRows(
@@ -140,19 +142,17 @@ class SyncManager {
           tableId: 'orders',
         );
         for (final row in list.rows) {
-          final data = row.data;
-          if (data['customerId'] == null || data['recipeId'] == null) {
-            continue;
-          }
           final exists = store.orders.any((o) => o.id == row.$id);
           if (exists) continue;
           try {
-            store.orders.add(
-              OrderItem.fromJson(Map<String, dynamic>.from(data)),
-            );
+            final data = Map<String, dynamic>.from(row.data);
+            // صف Appwrite لا يحمل 'id' داخل data (المعرّف في row.$id) —
+            // نضعه كي يقرأ OrderItem.fromJson المعرّف ولا يرمي.
+            data['id'] ??= row.$id;
+            store.orders.add(OrderItem.fromJson(data));
             pulled++;
           } catch (_) {
-            // سجل Appwrite ناقص الحقول: تخطَّ ولا تكسر المزامنة.
+            // سجل Appwrite تالف كلياً: تخطَّ ولا تكسر المزامنة.
           }
         }
         if (pulled > 0) await store.save();

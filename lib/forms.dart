@@ -41,35 +41,35 @@ Future<void> _submit(BuildContext context, Future<void> Function() save) async {
   if (context.mounted) Navigator.of(context).pop();
 }
 
-// ---------- نموذج الطلب الكامل ----------
-Future<void> showOrderForm(BuildContext context, AppStore store) {
-  if (store.customers.isEmpty) {
-    return showDialog(
-      context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: HabbaColors.creamCard,
-        content: const Text('أضف عميلاً أولاً من شاشة العملاء.',
-            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('تمام',
-                  style: TextStyle(fontFamily: 'Cairo'))),
-        ],
-      ),
-    );
-  }
+// ---------- نموذج الطلب الكامل (إدخال جديد أو تعديل طلب قائم) ----------
+// [existing] غيرnull = وضع التعديل: تعبئة مسبقة من الطلب (يشمل طلبات
+// الواتساب المسحوبة من Appwrite) وحفظ عبر store.updateOrder بتسوية مخزون.
+// بلا عملاء: حقل «عميل جديد» داخل النموذج نفسه (قرار البطاقة: إدخال سلس
+// دون إجبار المستخدم على زيارة شاشة العملاء أولاً).
+Future<void> showOrderForm(BuildContext context, AppStore store,
+    {OrderItem? existing}) {
+  final bool needNewCustomer = existing == null && store.customers.isEmpty;
+  final nameCtrl = TextEditingController();
+  final phoneCtrl = TextEditingController();
 
-  String customerId = store.customers.first.id;
-  String recipeId = store.recipes.isNotEmpty ? store.recipes.first.id : 'plain';
-  String packageId =
-      store.packages.isNotEmpty ? store.packages.first.id : 'round';
-  final qtyCtrl = TextEditingController(text: '1');
-  final sellCtrl = TextEditingController();
-  final paidCtrl = TextEditingController(text: '0');
-  final deliveryCtrl =
-      TextEditingController(text: store.settings.deliveryPerOrder.toStringAsFixed(0));
-  bool sellTouched = false;
+  String customerId = existing?.customerId ??
+      (store.customers.isNotEmpty ? store.customers.first.id : '');
+  String recipeId =
+      existing?.recipeId ?? (store.recipes.isNotEmpty ? store.recipes.first.id : 'plain');
+  String packageId = existing?.packageId ??
+      (store.packages.isNotEmpty ? store.packages.first.id : 'round');
+  final qtyCtrl = TextEditingController(text: '${existing?.qty ?? 1}');
+  final sellCtrl = TextEditingController(
+      text: existing != null
+          ? existing.sellTotal.toStringAsFixed(0)
+          : '');
+  final paidCtrl =
+      TextEditingController(text: '${existing?.paid.toStringAsFixed(0) ?? '0'}');
+  final deliveryCtrl = TextEditingController(
+      text: (existing?.deliveryCost ?? store.settings.deliveryPerOrder)
+          .toStringAsFixed(0));
+  final notesCtrl = TextEditingController(text: existing?.notes ?? '');
+  bool sellTouched = existing != null;
 
   double defaultSell() {
     final pkg = store.packages.where((p) => p.id == packageId);
@@ -97,23 +97,40 @@ Future<void> showOrderForm(BuildContext context, AppStore store) {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _sheetHeader('تسجيل طلب جديد'),
+                _sheetHeader(
+                    existing == null ? 'تسجيل طلب جديد' : 'تعديل الطلب'),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DropdownButtonFormField<String>(
-                        initialValue: customerId,
-                        decoration:
-                            const InputDecoration(labelText: 'العميل'),
-                        items: store.customers
-                            .map((c) => DropdownMenuItem(
-                                value: c.id, child: Text(c.name)))
-                            .toList(),
-                        onChanged: (v) =>
-                            setSheetState(() => customerId = v!),
-                      ),
+                      if (needNewCustomer) ...[
+                        // لا عملاء بعد: إدخال العميل من داخل النموذج نفسه.
+                        TextField(
+                          controller: nameCtrl,
+                          decoration: const InputDecoration(
+                              labelText: 'اسم العميل *'),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                              labelText: 'هاتف العميل (اختياري)'),
+                        ),
+                      ] else ...[
+                        DropdownButtonFormField<String>(
+                          initialValue: customerId,
+                          decoration:
+                              const InputDecoration(labelText: 'العميل'),
+                          items: store.customers
+                              .map((c) => DropdownMenuItem(
+                                  value: c.id, child: Text(c.name)))
+                              .toList(),
+                          onChanged: (v) =>
+                              setSheetState(() => customerId = v!),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                         initialValue: recipeId,
@@ -196,6 +213,14 @@ Future<void> showOrderForm(BuildContext context, AppStore store) {
                           ),
                         ),
                       ]),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: notesCtrl,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                            labelText: 'ملاحظات (اختياري)',
+                            hintText: 'مثال: بدون سمسم — التسليم مساء'),
+                      ),
                       const SizedBox(height: 6),
                       Text(
                           'الباقي بعد الحفظ: '
@@ -206,43 +231,89 @@ Future<void> showOrderForm(BuildContext context, AppStore store) {
                               color: HabbaColors.muted)),
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
-                        icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedShoppingBag02,
+                        icon: HugeIcon(
+                            icon: existing == null
+                                ? HugeIcons.strokeRoundedShoppingBag02
+                                : HugeIcons.strokeRoundedPencilEdit01,
                             color: HabbaColors.green, size: 22),
-                        label: const Text('تسجيل الطلب وخصم المخزون'),
-                        onPressed: () => _submit(context, () async {
-                          store.addOrder(
-                            customerId: customerId,
-                            recipeId: recipeId,
-                            packageId: packageId,
-                            qty: _parseQty(qtyCtrl.text).clamp(1, 9999),
-                            sellTotal: _parseNum(sellCtrl.text, sellPreview),
-                            paid: _parseNum(paidCtrl.text),
-                            deliveryCost: _parseNum(deliveryCtrl.text),
-                            source: 'manual',
-                          );
-                          // إشعار جهاز: طلب جديد (اعتماد حمزة — إشعارات
-                          // على كل شيء). بلا تهيئة (اختبار/ويب): no-op.
-                          final custName =
-                              store.customerById(customerId)?.name ?? 'عميل';
-                          NotificationService.instance.notifyNewOrder(
-                            custName,
-                            '${store.recipeById(recipeId).name} × '
-                            '${_parseQty(qtyCtrl.text)}',
-                          );
+                        label: Text(existing == null
+                            ? 'تسجيل الطلب وخصم المخزون'
+                            : 'حفظ التعديلات'),
+                        onPressed: () {
+                          if (needNewCustomer &&
+                              nameCtrl.text.trim().isEmpty) {
+                            // اسم العميل إلزامي في وضع «عميل جديد».
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text('اكتب اسم العميل أولاً.',
+                                          style: TextStyle(
+                                              fontFamily: 'Cairo'))));
+                            }
+                            return;
+                          }
+                          _submit(context, () async {
+                            if (needNewCustomer) {
+                              customerId = store
+                                  .addCustomer(
+                                      nameCtrl.text.trim(),
+                                      phoneCtrl.text.trim(),
+                                      '',
+                                  )
+                                  .id;
+                            }
+                            if (existing == null) {
+                            store.addOrder(
+                              customerId: customerId,
+                              recipeId: recipeId,
+                              packageId: packageId,
+                              qty: _parseQty(qtyCtrl.text).clamp(1, 9999),
+                              sellTotal: _parseNum(sellCtrl.text, sellPreview),
+                              paid: _parseNum(paidCtrl.text),
+                              deliveryCost: _parseNum(deliveryCtrl.text),
+                              source: 'manual',
+                            );
+                            // إشعار جهاز: طلب جديد (اعتماد حمزة — إشعارات
+                            // على كل شيء). بلا تهيئة (اختبار/ويب): no-op.
+                            final custName =
+                                store.customerById(customerId)?.name ?? 'عميل';
+                            NotificationService.instance.notifyNewOrder(
+                              custName,
+                              '${store.recipeById(recipeId).name} × '
+                              '${_parseQty(qtyCtrl.text)}',
+                            );
+                          } else {
+                            store.updateOrder(
+                              existing,
+                              customerId: customerId,
+                              recipeId: recipeId,
+                              packageId: packageId,
+                              qty: _parseQty(qtyCtrl.text).clamp(1, 9999),
+                              sellTotal: _parseNum(sellCtrl.text, sellPreview),
+                              paid: _parseNum(paidCtrl.text),
+                              deliveryCost: _parseNum(deliveryCtrl.text),
+                              notes: notesCtrl.text.trim(),
+                            );
+                          }
                           if (context.mounted) {
                             final low = store.lowStock;
                             final msg = low.isEmpty
-                                ? 'تم تسجيل الطلب — المخزون خُصم تلقائياً.'
-                                : 'تم تسجيل الطلب. تنبيه مخزون منخفض: '
-                                    '${low.map((i) => i.name).join('، ')}';
+                                ? (existing == null
+                                    ? 'تم تسجيل الطلب — المخزون خُصم تلقائياً.'
+                                    : 'تم حفظ التعديلات — سُوّي المخزون تلقائياً.')
+                                : (existing == null
+                                    ? 'تم تسجيل الطلب. تنبيه مخزون منخفض: '
+                                        '${low.map((i) => i.name).join('، ')}'
+                                    : 'تم حفظ التعديلات. تنبيه مخزون منخفض: '
+                                        '${low.map((i) => i.name).join('، ')}');
                             ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                     content: Text(msg,
                                         style: const TextStyle(
                                             fontFamily: 'Cairo'))));
                           }
-                        }),
+                          });
+                        },
                       ),
                     ],
                   ),

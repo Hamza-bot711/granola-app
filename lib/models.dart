@@ -168,16 +168,18 @@ extension OrderStatusLabel on OrderStatus {
 
 class OrderItem {
   final String id;
-  final String customerId;
-  final String recipeId;
-  final String packageId;
-  final int qty;
-  final double sellTotal;
+  String customerId;
+  String recipeId;
+  String packageId;
+  int qty;
+  double sellTotal;
   double paid;
-  final double deliveryCost;
+  double deliveryCost;
   OrderStatus status;
   final DateTime createdAt;
   final String source; // whatsapp_forward أو manual
+  /// ملاحظات الطلب — تُحرَّر في نموذج التعديل وتُحفظ محلياً.
+  String notes;
   OrderItem({
     required this.id,
     required this.customerId,
@@ -190,6 +192,7 @@ class OrderItem {
     this.status = OrderStatus.newOrder,
     required this.createdAt,
     this.source = 'manual',
+    this.notes = '',
   });
   double get remaining => sellTotal - paid;
 
@@ -205,21 +208,62 @@ class OrderItem {
     'status': status.index,
     'createdAt': createdAt.toIso8601String(),
     'source': source,
+    'notes': notes,
   };
 
   factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
-    id: j['id'] as String,
-    customerId: j['customerId'] as String,
-    recipeId: j['recipeId'] as String,
-    packageId: j['packageId'] as String,
-    qty: (j['qty'] as num).toInt(),
-    sellTotal: (j['sellTotal'] as num).toDouble(),
+    id: j['id'] as String? ?? '',
+    // حقول متسامحة: صفوف Appwrite المرفوعة من Muse قد تنقصها الحقول
+    // (مثل الطلب التجريبي) — لا نكسر السحب بسببها.
+    customerId: j['customerId'] as String? ?? '',
+    recipeId: j['recipeId'] as String? ?? '',
+    packageId: j['packageId'] as String? ?? '',
+    qty: (j['qty'] as num?)?.toInt() ?? 1,
+    sellTotal: (j['sellTotal'] as num?)?.toDouble() ?? 0,
     paid: (j['paid'] as num?)?.toDouble() ?? 0,
     deliveryCost: (j['deliveryCost'] as num?)?.toDouble() ?? 0,
-    status: OrderStatus.values[(j['status'] as num?)?.toInt() ?? 0],
-    createdAt: DateTime.parse(j['createdAt'] as String),
+    status: _parseStatus(j['status']),
+    createdAt: _parseDate(j['createdAt']),
     source: j['source'] as String? ?? 'manual',
+    notes: j['notes'] as String? ?? '',
   );
+}
+
+/// تحليل متسامح لحالة الطلب: رقم (فهرس enum) أو نص («test»/مجهول → جديد،
+/// «ready»/«جاهز» → جاهز، «delivered»/«تم التوصيل» → موصّل).
+OrderStatus _parseStatus(Object? raw) {
+  if (raw is num) {
+    final idx = raw.toInt();
+    if (idx >= 0 && idx < OrderStatus.values.length) {
+      return OrderStatus.values[idx];
+    }
+    return OrderStatus.newOrder;
+  }
+  if (raw is String) {
+    switch (raw) {
+      case 'ready':
+      case 'جاهز':
+        return OrderStatus.ready;
+      case 'delivered':
+      case 'تم التوصيل':
+        return OrderStatus.delivered;
+      default: // 'new', 'test', مجهول → جديد (أمان افتراضي).
+        return OrderStatus.newOrder;
+    }
+  }
+  return OrderStatus.newOrder;
+}
+
+/// تحليل متسامح للتاريخ: نص ISO8601 أو الآن عند الغياب/الفساد.
+DateTime _parseDate(Object? raw) {
+  if (raw is String) {
+    try {
+      return DateTime.parse(raw);
+    } catch (_) {
+      return DateTime.now();
+    }
+  }
+  return DateTime.now();
 }
 
 /// طلب متأخر: لم يُوصل بعد ومرّ على إنشائه أكثر من [threshold].

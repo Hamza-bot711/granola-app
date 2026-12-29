@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+.env
+infra/appwrite/.env
+
+# مخرجات وتشخيصات محلية (لا تُرفع)
+.analyze_out.txt
+.apk_build_out.txt
+test/failures/
+appwrite_credentials.json
+appwrite_key.txt

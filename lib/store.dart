@@ -190,8 +190,13 @@ class AppStore {
     return null;
   }
 
+  int _idSeq = 0;
+
+  /// معرّف فريد: الطابع الزمني + عدّاد تصاعدي. بلا العدّاد يتصادق المعرّفان
+  /// عند إنشاء سجلين في نفس المللي ثانية (عميلان متتاليان → نفس المعرّف →
+  /// اختبارات الأرصدة تفشل وتكرار سجلات في الطلبات الحقيقية).
   String _newId(String prefix) =>
-      '$prefix${DateTime.now().millisecondsSinceEpoch}';
+      '$prefix${DateTime.now().microsecondsSinceEpoch}${_idSeq++}';
 
   Customer addCustomer(String name, String phone, String location) {
     final c = Customer(
@@ -269,6 +274,58 @@ class AppStore {
 
   void setOrderStatus(OrderItem order, OrderStatus status) {
     order.status = status;
+    _persist();
+  }
+
+  /// تعديل طلب قائم (كمية/وصفة/عبوة/عميل/أسعار/حالة/ملاحظات) — يشمل
+  /// طلبات الواتساب المسحوبة من Appwrite. المخزون يُعدَّل بالفرق:
+  /// استهلاك التعديل − استهلاك الأصل، فلا يُخصم مرتين.
+  void updateOrder(
+    OrderItem order, {
+    required String customerId,
+    required String recipeId,
+    required String packageId,
+    required int qty,
+    required double sellTotal,
+    double? paid,
+    double? deliveryCost,
+    OrderStatus? status,
+    String? notes,
+  }) {
+    final oldRecipe = recipeById(order.recipeId);
+    final oldPkg = packageById(order.packageId);
+    final oldUsage = orderUsage(
+      recipe: oldRecipe,
+      pkg: oldPkg,
+      qty: order.qty,
+    );
+    final newUsage = orderUsage(
+      recipe: recipeById(recipeId),
+      pkg: packageById(packageId),
+      qty: qty,
+    );
+    // تسوية المخزون: إرجاع القديم ثم خصم الجديد (يدعم الاختلاف عن الصفر).
+    for (final e in oldUsage.entries) {
+      final ing = ingredientById(e.key);
+      if (ing == null) continue;
+      ing.stock += e.value;
+    }
+    for (final e in newUsage.entries) {
+      final ing = ingredientById(e.key);
+      if (ing == null) continue;
+      ing.stock = (ing.stock - e.value).clamp(0, double.infinity);
+    }
+
+    order
+      ..customerId = customerId
+      ..recipeId = recipeId
+      ..packageId = packageId
+      ..qty = qty
+      ..sellTotal = sellTotal
+      ..deliveryCost = deliveryCost ?? order.deliveryCost
+      ..notes = notes ?? order.notes;
+    if (status != null) order.status = status;
+    if (paid != null && paid != order.paid) order.paid = paid;
     _persist();
   }
 

@@ -85,27 +85,41 @@ class KpiCard extends StatelessWidget {
               children: [
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 13,
+                    height: 1.35, // خطوط مضغوطة: Cairo الافتراضي طويل
+                    // فيفيض العمود (78dp) — ملاحظة قصّ حمزة.
                     fontWeight: FontWeight.w600,
                     color: HabbaColors.muted,
                   ),
                 ),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: color,
+                // FittedBox: القيمة الطويلة (مثل «12,345 ر.ي») تتقلّص
+                // لتناسب عرض العمود بدل أن تلتف سطرين وتفيض عمودياً.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 19,
+                      height: 1.3,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                    ),
                   ),
                 ),
                 Text(
                   sublabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 11,
+                    height: 1.35,
                     fontWeight: FontWeight.w600,
                     color: HabbaColors.muted,
                   ),

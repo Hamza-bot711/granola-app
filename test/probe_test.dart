@@ -32,7 +32,7 @@ void main() {
     final store = AppStore();
     await tester.runAsync(() => store.load().timeout(const Duration(seconds: 5)));
 
-    await tester.pumpWidget(HabbaApp(store: store));
+    await tester.pumpWidget(HabbaApp(store: store, syncOnOpen: false));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }

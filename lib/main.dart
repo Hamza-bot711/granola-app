@@ -11,10 +11,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import 'appwrite_config.dart';
 import 'notifications.dart';
 import 'product_images.dart';
 import 'screens.dart';
 import 'store.dart';
+import 'sync_manager.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -42,11 +44,15 @@ Future<void> main() async {
 }
 
 class HabbaApp extends StatefulWidget {
-  const HabbaApp({super.key, this.store});
+  const HabbaApp({super.key, this.store, this.syncOnOpen = true});
 
   /// مخزن جاهز (محمّل من الذاكرة المحلية). عند غيابه (الاختبارات)
   /// تُنشأ الحالة افتراضيات في الذاكرة.
   final AppStore? store;
+
+  /// مزامنة عند الفتح (سحب الطلبات من Appwrite). الاختبارات الذهبية
+  /// تمرر false حتى لا تتأثر لقطاتها ببيانات Appwrite الحية.
+  final bool syncOnOpen;
 
   @override
   State<HabbaApp> createState() => _HabbaAppState();
@@ -64,6 +70,14 @@ class _HabbaAppState extends State<HabbaApp> {
     if (widget.store == null) {
       store.load().then((_) {
         if (mounted) setState(() => _storeReady = true);
+      });
+    }
+    // مزامنة عند الفتح: سحب طلبات واتساب من Appwrite (granola/Granola/orders)
+    // في الخلفية فور الإقلاع — لا تحجب الإطار الأول، وتُعيد رسم الواجهة
+    // عند الانتهاء حتى تظهر الطلبات المسحوبة (بما فيها الطلب التجريبي).
+    if (widget.syncOnOpen && AppwriteConfig.isConfigured) {
+      SyncManager(store).syncAll().then((_) {
+        if (mounted) setState(() {});
       });
     }
     // الوضع الليلي: استرجاع التفضيل المحفوظ + الاستماع للتبديل.
@@ -147,6 +161,7 @@ class _HabbaAppState extends State<HabbaApp> {
                     width: 38,
                     height: 38,
                     fit: BoxFit.cover,
+                    cacheWidth: 114, // 3× — فك ترميز أصغر عند التمرير.
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -155,11 +170,15 @@ class _HabbaAppState extends State<HabbaApp> {
             ),
           ),
           // طبقة زجاج سائل واحدة لكل الشاشات (أداء أفضل من طبقة لكل بطاقة).
+          // quality: standard — طبقة الـshader الخفيفة الموصى بها للقوائم
+          // القابلة للتمرير (5-10× أسرع من BackdropFilter، وتُرسم صحيحاً
+          // أثناء التمرير) — ملاحظة حمزة: التمرير كان يعلق على شاشة 120Hz.
           body: !_storeReady
               ? const Center(
                   child: CircularProgressIndicator(color: HabbaColors.gold),
                 )
               : AdaptiveLiquidGlassLayer(
+                  quality: GlassQuality.standard,
                   child: PageTransitionSwitcher(
                     duration: const Duration(milliseconds: 350),
                     transitionBuilder: (child, animation, secondaryAnimation) =>

@@ -160,18 +160,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        sectionTitle('الحاسبة — الأساس 200غ افتراضياً'),
-        const Text(
-          'اختر الصنف، ثم اكتب كمية أي مكوّن أساس بالجرام وتُحسب كل '
-          'المكونات بنفس النسبة تلقائياً — وليس جراماً متساوياً لكل مكوّن.',
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontWeight: FontWeight.w600,
-            height: 1.5,
-            color: HabbaColors.muted,
-          ),
-        ),
-        const SizedBox(height: 14),
+        // ملاحظة حمزة: يكفي عنوان «الحاسبة» — حُذف «الأساس 200غ
+        // افتراضياً» والفقرة الوصفية تحته.
+        sectionTitle('الحاسبة'),
+        const SizedBox(height: 6),
         // ---- اختيار الصنف (الوصفة) — بطاقة بارزة في الأعلى ----
         HabbaWhiteCard(
           child: Column(

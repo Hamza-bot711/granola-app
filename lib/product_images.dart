@@ -172,6 +172,10 @@ class ProductImageStore extends ChangeNotifier {
         width: width,
         height: height,
         fit: fit,
+        // فك ترميز أصغر عند العرض بمقاس محدود — أقل ذاكرة وأقل تهنيجاً
+        // أثناء التمرير على شاشة 120Hz.
+        cacheWidth:
+            width != null && width.isFinite ? (width * 3).round() : null,
         gaplessPlayback: true,
       );
     }

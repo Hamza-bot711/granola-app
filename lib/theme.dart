@@ -402,6 +402,7 @@ class HabbaHeroImage extends StatelessWidget {
                   fit: BoxFit.cover,
                   width: double.infinity,
                   height: height,
+                  cacheWidth: 1200, // فك ترميز بحد أقصى معقول لعرض الشاشة.
                   gaplessPlayback: true,
                   errorBuilder: (c, e, s) => Image.asset(
                     'assets/logo-habba-only.png',

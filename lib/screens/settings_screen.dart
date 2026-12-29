@@ -176,7 +176,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 subtitle: const Text(
-                  'تنبيه عندبوط صنف تحت الحد الأدنى',
+                  'تنبيه عند هبوط صنف تحت الحد الأدنى',
                   style: TextStyle(
                     fontFamily: 'Cairo',
                     fontWeight: FontWeight.w600,

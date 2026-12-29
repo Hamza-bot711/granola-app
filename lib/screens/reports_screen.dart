@@ -54,7 +54,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 2.35,
+          // ارتفاع ثابت يستوعب الأيقونة + ثلاثة أسطر نص (نفس سبب لوحة
+          // الرئيسية — الـaspect القديم كان يقصّ السطر الوصفي).
+          mainAxisExtent: 106,
           children: [
             _KpiTile(
               icon: HugeIcons.strokeRoundedTrendingUp,
@@ -328,27 +330,40 @@ class _KpiTile extends StatelessWidget {
                 children: [
                   Text(
                     label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 12,
+                      height: 1.35,
                       fontWeight: FontWeight.w600,
                       color: HabbaColors.muted,
                     ),
                   ),
-                  Text(
-                    value,
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      color: color,
+                  // FittedBox — نفس معالجة KpiCard: القيمة الطويلة تتقلّص
+                  // بدل الالتفاف سطرين والفيضان العمودي.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 17,
+                        height: 1.3,
+                        fontWeight: FontWeight.w900,
+                        color: color,
+                      ),
                     ),
                   ),
                   Text(
                     sublabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 10.5,
+                      height: 1.35,
                       fontWeight: FontWeight.w600,
                       color: HabbaColors.muted,
                     ),

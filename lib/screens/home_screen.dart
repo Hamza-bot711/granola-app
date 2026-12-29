@@ -40,6 +40,7 @@ class HomeScreen extends StatelessWidget {
               height: 72,
               width: 200,
               fit: BoxFit.contain,
+              cacheWidth: 600, // 3× — فك ترميز أصغر عند التمرير.
               errorBuilder: (c, e, s) => const Text(
                 'حَبّة',
                 style: TextStyle(
@@ -66,13 +67,16 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: 12),
 
         // ---- لوحة KPI 2×2 (موكأب f1) ----
+        // mainAxisExtent بدل childAspectRatio: ارتفاع ثابت يستوعب المحتوى
+        // (أيقونة 44 + ثلاثة أسطر نص + الحشو) فلا يُقصّ السطر الوصفي أو
+        // القيمة — ملاحظة حمزة: «0 ر.ي» كانت مبتورة عند الحافة السفلية.
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 2.35,
+          mainAxisExtent: 110,
           children: [
             KpiCard(
               icon: HugeIcons.strokeRoundedTrendingUp,
@@ -214,7 +218,9 @@ class HomeScreen extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          childAspectRatio: 0.92,
+          // ارتفاع ثابت يستوعب الأيقونة (46) + المسافة (8) + التسمية
+          // (13px) + الحشو — بلا قصّ من الأسفل (ملاحظة اللقطات).
+          mainAxisExtent: 122,
           children: [
             ServiceTile(
               icon: HugeIcons.strokeRoundedCalculator01,
@@ -345,6 +351,7 @@ class _MarketingCard extends StatelessWidget {
                   width: 86,
                   height: 86,
                   fit: BoxFit.cover,
+                  cacheWidth: 258, // 3× — فك ترميز أصغر عند التمرير.
                   errorBuilder: (c, e, s) => Container(
                     color: HabbaColors.cream,
                     alignment: Alignment.center,
@@ -363,13 +370,24 @@ class _MarketingCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // سطران مقصودان بدل التفاف عشوائي: «ر.ي» كانت تهبط
+                // سطراً لوحدها في لقطة حمزة — السعر الآن سطر ذهبي مستقل.
                 const Text(
-                  '4 نكهات + 4 كوكيز — 7,000 ر.ي',
+                  '4 نكهات + 4 كوكيز',
                   style: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: HabbaColors.green,
+                  ),
+                ),
+                const Text(
+                  '7,000 ر.ي',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: HabbaColors.gold,
                   ),
                 ),
                 const SizedBox(height: 2),

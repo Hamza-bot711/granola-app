@@ -1,5 +1,7 @@
-// الطلبات — شريط حالة ملوّن + شارة + إجراء حسب الحالة + شرائح تصفية
-// بعدّادات + شارة مصدر واتساب (موكأب f6 المعتمد).
+// الطلبات — نافذة تبويبات واحدة (الكل / جديد / جاهز / تم التوصيل):
+// يتنقل حمزة بينها بالضغط على التبويب أو بالسحب يميناً/يساراً (TabBarView).
+// كل تبويب قائمة builder كسولة (تمرير سريع) + بطاقة طلب كاملة الحقول:
+// اسم الزبون · الموقع · كم دفع · كم باقي · الوصفة + العبوة × الكمية.
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -12,52 +14,216 @@ import '../store.dart';
 import '../theme.dart';
 import 'common.dart';
 
-class OrdersScreen extends StatefulWidget {
+class OrdersScreen extends StatelessWidget {
   final AppStore store;
   const OrdersScreen({super.key, required this.store});
-  @override
-  State<OrdersScreen> createState() => _OrdersScreenState();
-}
 
-class _OrdersScreenState extends State<OrdersScreen> {
-  /// null = الكل.
-  OrderStatus? _filter;
+  static const _tabs = <OrderStatus?>[null, OrderStatus.newOrder, OrderStatus.ready, OrderStatus.delivered];
 
   int _countOf(OrderStatus? s) => s == null
-      ? widget.store.orders.length
-      : widget.store.orders.where((o) => o.status == s).length;
+      ? store.orders.length
+      : store.orders.where((o) => o.status == s).length;
 
-  /// شريحة الحالة الدلالية: جديد=ذهبي، جاهز=أخضر، تم التوصيل=باهت،
-  /// متأخر=أحمر (توكنز في theme.dart).
-  Widget _statusPill(OrderItem o) {
-    final late = orderIsLate(o);
-    final color = HabbaStatusTokens.statusColor(o.status, isLate: late);
-    final label = late && o.status != OrderStatus.delivered
-        ? 'متأخر'
-        : o.status.label;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'Cairo',
-          fontWeight: FontWeight.w800,
-          fontSize: 13,
-          color: color,
-        ),
+  String _tabLabel(OrderStatus? s) {
+    final n = _countOf(s);
+    return s == null ? 'الكل ($n)' : '${s.label} ($n)';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: _tabs.length,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: sectionTitle('الطلبات'),
+          ),
+          // تبويبات واحدة يتنقل بينها بالضغط أو بالسحب (أسهم/خيارات).
+          Container(
+            decoration: BoxDecoration(
+              color: HabbaColors.creamCard,
+              border: const Border(
+                bottom: BorderSide(color: HabbaColors.border),
+              ),
+            ),
+            child: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelColor: HabbaColors.green,
+              unselectedLabelColor: HabbaColors.muted,
+              indicatorColor: HabbaColors.gold,
+              indicatorWeight: 3,
+              dividerColor: Colors.transparent,
+              tabs: [
+                for (final s in _tabs)
+                  Tab(
+                    child: Text(
+                      _tabLabel(s),
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                for (final s in _tabs) _OrdersTab(store: store, filter: s),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  /// بطاقة طلب: شريط جانبي بلون الحالة (مميز بصرياً — معيار القبول)
-  /// + شارة + تفاصيل مالية + إجراء واحد على الأقل حسب الحالة.
-  Widget _orderCard(OrderItem o) {
-    final c = widget.store.customerById(o.customerId);
+/// محتوى تبويب واحد: قائمة طلبات هذه الحالة (builder كسول للتمرير السريع)
+/// + حالة فارغة + تذييل زر «طلب جديد» وملاحظة الأوردرات من واتساب.
+class _OrdersTab extends StatelessWidget {
+  const _OrdersTab({required this.store, required this.filter});
+
+  final AppStore store;
+  final OrderStatus? filter;
+
+  List<OrderItem> get _orders => filter == null
+      ? store.orders
+      : store.orders.where((o) => o.status == filter).toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = _orders;
+    final showEmpty = store.customers.isEmpty || orders.isEmpty;
+    // builder كسول: لا يُبنى إلا المرئي + هامش التمرير — تمرير سريع.
+    // التذييل (زر طلب جديد + ملاحظة واتساب) هو العنصر الأخير دائماً.
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: showEmpty ? 2 : orders.length + 1,
+      itemBuilder: (context, i) {
+        if (showEmpty) {
+          if (i == 0) {
+            return store.customers.isEmpty
+                ? EmptyState(
+                    icon: HugeIcons.strokeRoundedUserGroup,
+                    message: 'لا عملاء بعد — سجّل طلباً وسيتيح النموذج إضافة عميل.',
+                    ctaLabel: 'تسجيل طلب جديد',
+                    onCta: () => showOrderForm(context, store),
+                  )
+                : EmptyState(
+                    icon: HugeIcons.strokeRoundedReceipt,
+                    message: filter == null
+                        ? 'لا توجد طلبات بعد — سجّل أول طلب.'
+                        : 'لا توجد طلبات بهذه الحالة.',
+                    ctaLabel: filter == null ? 'تسجيل طلب جديد' : null,
+                    onCta: filter == null ? () => showOrderForm(context, store) : null,
+                  );
+          }
+          return _footer(context);
+        }
+        if (i == orders.length) return _footer(context);
+        return _OrderCard(store: store, order: orders[i]);
+      },
+    );
+  }
+
+  /// تذييل التبويب: زر «طلب جديد» + ملاحظة الأوردرات من واتساب.
+  Widget _footer(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+          // زر «طلب جديد» فعّال دائماً: عند غياب العملاء يتيح النموذج
+          // إضافة عميل داخله (قرار البطاقة).
+          onPressed: () => showOrderForm(context, store),
+          icon: const HugeIcon(
+            icon: HugeIcons.strokeRoundedShoppingBag01,
+            color: HabbaColors.green,
+            size: 22,
+          ),
+          label: const Text(
+            'طلب جديد',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: HabbaColors.gold,
+            foregroundColor: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          margin: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: HabbaColors.green.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: HabbaColors.border),
+          ),
+          child: const Text(
+            'الأوردرات من واتساب: حوّل رسالة الأوردر إلى Muse في واتساب، '
+            'وهو يقيّدها ويرفعها إلى Appwrite، والتطبيق ينزّله بالمزامنة.',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontWeight: FontWeight.w600,
+              height: 1.5,
+              color: HabbaColors.muted,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// شريحة الحالة الدلالية: جديد=ذهبي، جاهز=أخضر، تم التوصيل=باهت،
+/// متأخر=أحمر (توكنز في theme.dart).
+Widget _statusPill(OrderItem o) {
+  final late = orderIsLate(o);
+  final color = HabbaStatusTokens.statusColor(o.status, isLate: late);
+  final label = late && o.status != OrderStatus.delivered
+      ? 'متأخر'
+      : o.status.label;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: color),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.w800,
+        fontSize: 13,
+        color: color,
+      ),
+    ),
+  );
+}
+
+/// بطاقة طلب — الحقول الخمسة (مطلب حمزة):
+/// اسم الزبون · الموقع (عنوان الزبون) · كم دفع · كم باقي ·
+/// ووش طلبه (الوصفة + العبوة × الكمية).
+/// + شريط جانبي بلون الحالة (مميز بصرياً) + إجراء حسب الحالة.
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({required this.store, required this.order});
+
+  final AppStore store;
+  final OrderItem order;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = order;
+    final c = store.customerById(o.customerId);
     final late = orderIsLate(o);
     final statusColor = HabbaStatusTokens.statusColor(o.status, isLate: late);
 
@@ -87,8 +253,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // 1) اسم الزبون + الوصفة.
                         Text(
-                          '${c?.name ?? 'عميل'} — ${widget.store.recipeById(o.recipeId).name}',
+                          '${c?.name ?? 'عميل'} — ${store.recipeById(o.recipeId).name}',
                           style: const TextStyle(
                             fontFamily: 'Cairo',
                             fontWeight: FontWeight.w800,
@@ -96,15 +263,39 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
+                        // 2) الموقع (عنوان الزبون) — حقل إلزامي في البطاقة.
                         Text(
-                          '${widget.store.packageById(o.packageId).name} × ${o.qty} — '
-                          'بيع ${fmtInt(o.sellTotal)} — مدفوع ${fmtInt(o.paid)} — '
-                          'باقي ${fmtInt(o.remaining)}',
+                          'الموقع: ${(c?.location ?? '').trim().isEmpty ? '—' : c!.location.trim()}',
                           style: const TextStyle(
                             fontFamily: 'Cairo',
                             fontWeight: FontWeight.w600,
                             fontSize: 13,
                             color: HabbaColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        // 5) وش طلبه: العبوة × الكمية + البيع.
+                        Text(
+                          '${store.packageById(o.packageId).name} × ${o.qty} — '
+                          'بيع ${fmtInt(o.sellTotal)}',
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: HabbaColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        // 3+4) كم دفع وكم باقي له.
+                        Text(
+                          'دفع: ${fmtInt(o.paid)} — باقي: ${fmtInt(o.remaining)}',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            color: o.remaining > 0
+                                ? HabbaColors.gold
+                                : HabbaColors.green,
                           ),
                         ),
                         if (o.source == 'whatsapp_forward') ...[
@@ -129,6 +320,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             ),
                           ),
                         ],
+                        if (o.notes.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'ملاحظة: ${o.notes.trim()}',
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                              color: HabbaColors.gold,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -137,16 +340,38 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              // إجراء حسب الحالة: جديد → تحويل إلى جاهز + دفعة؛
-              // جاهز → تأكيد التوصيل؛ تم التوصيل → عرض الإيصال.
+              // إجراء حسب الحالة: جديد → تحويل إلى جاهز؛ جاهز → تأكيد
+              // التوصيل؛ تم التوصيل → عرض الإيصال. + تعديل + دفعة.
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  // تعديل طلب قائم (كمية/عميل/وصفة/عبوة/حالة/ملاحظات) —
+                  // يشمل طلبات الواتساب المسحوبة من Appwrite.
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        showOrderForm(context, store, existing: o),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedPencilEdit01,
+                      color: HabbaColors.green,
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'تعديل',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: HabbaColors.border),
+                      foregroundColor: HabbaColors.green,
+                    ),
+                  ),
                   if (o.status == OrderStatus.newOrder)
                     ElevatedButton.icon(
                       onPressed: () {
-                        widget.store.setOrderStatus(o, OrderStatus.ready);
+                        store.setOrderStatus(o, OrderStatus.ready);
                         NotificationService.instance
                             .notifyOrderStatus(OrderStatus.ready, c?.name ?? '');
                       },
@@ -166,7 +391,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   if (o.status == OrderStatus.ready)
                     ElevatedButton.icon(
                       onPressed: () {
-                        widget.store.setOrderStatus(o, OrderStatus.delivered);
+                        store.setOrderStatus(o, OrderStatus.delivered);
                         NotificationService.instance.notifyOrderStatus(
                           OrderStatus.delivered,
                           c?.name ?? '',
@@ -187,7 +412,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                   if (o.status == OrderStatus.delivered)
                     OutlinedButton.icon(
-                      onPressed: () => _showReceipt(o),
+                      onPressed: () => _showReceipt(context, store, o),
                       icon: const HugeIcon(
                         icon: HugeIcons.strokeRoundedReceiptText,
                         color: HabbaColors.green,
@@ -208,7 +433,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   if (o.remaining > 0)
                     OutlinedButton.icon(
                       onPressed: () =>
-                          showPaymentSheet(context, widget.store, o),
+                          showPaymentSheet(context, store, o),
                       icon: const HugeIcon(
                         icon: HugeIcons.strokeRoundedWallet01,
                         color: HabbaColors.gold,
@@ -236,11 +461,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   /// إيصال الطلب: التفاصيل + الدفعات المسجلة.
-  void _showReceipt(OrderItem o) {
-    final c = widget.store.customerById(o.customerId);
-    final payments = widget.store.payments
-        .where((p) => p.orderId == o.id)
-        .toList();
+  void _showReceipt(BuildContext context, AppStore store, OrderItem o) {
+    final c = store.customerById(o.customerId);
+    final payments =
+        store.payments.where((p) => p.orderId == o.id).toList();
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -258,8 +482,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${widget.store.recipeById(o.recipeId).name} — '
-              '${widget.store.packageById(o.packageId).name} × ${o.qty}',
+              '${store.recipeById(o.recipeId).name} — '
+              '${store.packageById(o.packageId).name} × ${o.qty}',
               style: const TextStyle(
                 fontFamily: 'Cairo',
                 fontWeight: FontWeight.w700,
@@ -302,146 +526,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final orders = _filter == null
-        ? widget.store.orders
-        : widget.store.orders.where((o) => o.status == _filter).toList();
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        sectionTitle('الطلبات'),
-        // شرائح تصفية بعدّادات (موكأب f6).
-        Wrap(
-          spacing: 8,
-          children: [
-            _FilterChip(
-              label: 'الكل (${_countOf(null)})',
-              selected: _filter == null,
-              onTap: () => setState(() => _filter = null),
-            ),
-            _FilterChip(
-              label: 'جديد (${_countOf(OrderStatus.newOrder)})',
-              selected: _filter == OrderStatus.newOrder,
-              color: HabbaStatusTokens.newOrder,
-              onTap: () => setState(() => _filter = OrderStatus.newOrder),
-            ),
-            _FilterChip(
-              label: 'جاهز (${_countOf(OrderStatus.ready)})',
-              selected: _filter == OrderStatus.ready,
-              color: HabbaStatusTokens.ready,
-              onTap: () => setState(() => _filter = OrderStatus.ready),
-            ),
-            _FilterChip(
-              label: 'تم التوصيل (${_countOf(OrderStatus.delivered)})',
-              selected: _filter == OrderStatus.delivered,
-              color: HabbaStatusTokens.delivered,
-              onTap: () => setState(() => _filter = OrderStatus.delivered),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (widget.store.customers.isEmpty)
-          EmptyState(
-            icon: HugeIcons.strokeRoundedUserGroup,
-            message: 'أضف عميلاً أولاً من شاشة العملاء، ثم سجّل طلبه هنا.',
-          )
-        else if (orders.isEmpty)
-          EmptyState(
-            icon: HugeIcons.strokeRoundedReceipt,
-            message: _filter == null
-                ? 'لا توجد طلبات بعد — سجّل أول طلب.'
-                : 'لا توجد طلبات بهذه الحالة.',
-            ctaLabel: _filter == null ? 'تسجيل طلب جديد' : null,
-            onCta: _filter == null
-                ? () => showOrderForm(context, widget.store)
-                : null,
-          )
-        else
-          ...orders.map(_orderCard),
-        const SizedBox(height: 12),
-        ElevatedButton.icon(
-          onPressed: widget.store.customers.isEmpty
-              ? null
-              : () => showOrderForm(context, widget.store),
-          icon: const HugeIcon(
-            icon: HugeIcons.strokeRoundedShoppingBag01,
-            color: HabbaColors.green,
-            size: 22,
-          ),
-          label: const Text(
-            'طلب جديد',
-            style: TextStyle(
-              fontFamily: 'Cairo',
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: HabbaColors.gold,
-            foregroundColor: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          margin: const EdgeInsets.only(top: 2),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: HabbaColors.green.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: HabbaColors.border),
-          ),
-          child: const Text(
-            'الأوردرات من واتساب: حوّل رسالة الأوردر إلى Muse في واتساب، '
-            'وهو يقيّدها ويرفعها إلى Appwrite، والتطبيق ينزّلها بالمزامنة.',
-            style: TextStyle(
-              fontFamily: 'Cairo',
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-              color: HabbaColors.muted,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// شريحة تصفية بحالة الطلب.
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.color = HabbaColors.green,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'Cairo',
-          fontWeight: FontWeight.w700,
-          color: selected ? Colors.white : HabbaColors.ink,
-        ),
-      ),
-      selected: selected,
-      selectedColor: color,
-      backgroundColor: HabbaColors.creamCard,
-      side: BorderSide(
-        color: selected ? color : HabbaColors.border,
-      ),
-      onSelected: (_) => onTap(),
     );
   }
 }

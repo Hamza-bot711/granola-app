@@ -5,10 +5,19 @@ import 'package:granola_app/appwrite_config.dart';
 import 'package:granola_app/store.dart';
 
 void main() {
+  // إعدادات نائبة تُحقن يدوياً لاختبار مسار «غير مفعّلة» — بعد أن ملأ
+  // المنسّق القيم الحية في appwrite_config.dart لم يعد الافتراضي نائبة.
+  const placeholder = AppwriteSettings(
+    endpoint: 'https://cloud.appwrite.io/v1',
+    projectId: 'YOUR_APPWRITE_PROJECT_ID',
+    apiKey: 'YOUR_APPWRITE_API_KEY',
+    databaseId: 'granola',
+  );
+
   group('SyncManager — fallback ناعم', () {
     test('بلا إعداد (عناصر نائبة): الحالة disabled ولا شبكة ولا أخطاء', () async {
       final store = AppStore();
-      final mgr = SyncManager(store); // القيم الافتراضية = AppwriteConfig
+      final mgr = SyncManager(store, settings: placeholder);
       expect(mgr.isEnabled, isFalse, reason: 'Project ID/API key نائبان');
       final result = await mgr.syncAll();
       expect(result.state, SyncState.disabled);
@@ -21,7 +30,7 @@ void main() {
 
     test('الإقلاع بلا Appwrite مفعل لا يرمي استثناءات', () async {
       final store = AppStore();
-      final mgr = SyncManager(store);
+      final mgr = SyncManager(store, settings: placeholder);
       // استدعاء متكرر — الحالة تبقى disabled بلا انهيار.
       await mgr.syncAll();
       await mgr.syncAll();
@@ -70,8 +79,15 @@ void main() {
   });
 
   group('AppwriteConfig', () {
-    test('isConfigured=false مع العناصر النائبة الافتراضية', () {
-      expect(AppwriteConfig.isConfigured, isFalse);
+    test('القيم الحية مملوءة (اعتماد حمزة) — isConfigured=true', () {
+      expect(AppwriteConfig.isConfigured, isTrue);
+      expect(AppwriteConfig.projectId, isNot('PROJECT_ID_PLACEHOLDER'));
+    });
+
+    test('الافتراضي بلا حقن = الإعدادات الحية (مفعّلة)', () {
+      final mgr = SyncManager(AppStore());
+      expect(mgr.isEnabled, isTrue);
+      expect(AppwriteSettings.live.isConfigured, isTrue);
     });
   });
 }
