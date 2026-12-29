@@ -3,7 +3,6 @@
 // كل تبويب قائمة builder كسولة (تمرير سريع) + بطاقة طلب كاملة الحقول:
 // اسم الزبون · الموقع · كم دفع · كم باقي · الوصفة + العبوة × الكمية.
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../calculator.dart';
@@ -13,6 +12,7 @@ import '../notifications.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'customer_detail.dart';
 
 class OrdersScreen extends StatelessWidget {
   final AppStore store;
@@ -98,7 +98,10 @@ class _OrdersTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final orders = _orders;
-    final showEmpty = store.customers.isEmpty || orders.isEmpty;
+    // الحالة الفارغة تعتمد على الطلبات فقط (إصلاح Gemini 1): قائمة
+    // العملاء قد تكون فارغة على تثبيت جديد رغم وجود طلبات مسحوبة —
+    // إخفاؤها خلف «لا عملاء بعد» كان يخفي الطلبات نهائياً.
+    final showEmpty = orders.isEmpty;
     // builder كسول: لا يُبنى إلا المرئي + هامش التمرير — تمرير سريع.
     // التذييل (زر طلب جديد + ملاحظة واتساب) هو العنصر الأخير دائماً.
     return ListView.builder(
@@ -226,8 +229,31 @@ class _OrderCard extends StatelessWidget {
     final c = store.customerById(o.customerId);
     final late = orderIsLate(o);
     final statusColor = HabbaStatusTokens.statusColor(o.status, isLate: late);
+    // بيانات الزبون: عميل محلي مربوط أولاً، ثم الحقول المضمّنة في صف
+    // Appwrite (أوردر واتساب لزبون جديد)، ثم «—» — بلا أي افتراضي.
+    final customerName = c?.name.trim().isNotEmpty == true
+        ? c!.name.trim()
+        : (o.customerName.trim().isNotEmpty ? o.customerName.trim() : '—');
+    final customerLocation =
+        c?.location.trim().isNotEmpty == true
+            ? c!.location.trim()
+            : (o.customerLocation.trim().isNotEmpty
+                ? o.customerLocation.trim()
+                : '—');
+    // وصفة/عبوة غير معروفة أو غائبة → «—» أبداً، لا أول افتراضية.
+    final recipe = store.recipeByIdOrNull(o.recipeId);
+    final package = store.packageByIdOrNull(o.packageId);
 
-    return Container(
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: c == null
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CustomerDetailScreen(store: store, customer: c),
+              ),
+            ),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: HabbaColors.creamCard,
@@ -255,7 +281,7 @@ class _OrderCard extends StatelessWidget {
                       children: [
                         // 1) اسم الزبون + الوصفة.
                         Text(
-                          '${c?.name ?? 'عميل'} — ${store.recipeById(o.recipeId).name}',
+                          '$customerName — ${recipe?.name ?? '—'}',
                           style: const TextStyle(
                             fontFamily: 'Cairo',
                             fontWeight: FontWeight.w800,
@@ -265,7 +291,7 @@ class _OrderCard extends StatelessWidget {
                         const SizedBox(height: 6),
                         // 2) الموقع (عنوان الزبون) — حقل إلزامي في البطاقة.
                         Text(
-                          'الموقع: ${(c?.location ?? '').trim().isEmpty ? '—' : c!.location.trim()}',
+                          'الموقع: $customerLocation',
                           style: const TextStyle(
                             fontFamily: 'Cairo',
                             fontWeight: FontWeight.w600,
@@ -276,7 +302,7 @@ class _OrderCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         // 5) وش طلبه: العبوة × الكمية + البيع.
                         Text(
-                          '${store.packageById(o.packageId).name} × ${o.qty} — '
+                          '${package?.name ?? '—'} × ${o.qty} — '
                           'بيع ${fmtInt(o.sellTotal)}',
                           style: const TextStyle(
                             fontFamily: 'Cairo',
@@ -457,7 +483,7 @@ class _OrderCard extends StatelessWidget {
           ),
         ),
       ),
-    ).animate().fadeIn(duration: 300.ms);
+    ));
   }
 
   /// إيصال الطلب: التفاصيل + الدفعات المسجلة.
@@ -470,7 +496,7 @@ class _OrderCard extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: HabbaColors.creamCard,
         title: Text(
-          'إيصال — ${c?.name ?? 'عميل'}',
+          'إيصال — ${(c?.name.trim().isNotEmpty == true) ? c!.name.trim() : (o.customerName.trim().isNotEmpty ? o.customerName.trim() : '—')}',
           style: const TextStyle(
             fontFamily: 'Cairo',
             fontWeight: FontWeight.w800,
@@ -482,8 +508,8 @@ class _OrderCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${store.recipeById(o.recipeId).name} — '
-              '${store.packageById(o.packageId).name} × ${o.qty}',
+              '${store.recipeByIdOrNull(o.recipeId)?.name ?? '—'} — '
+              '${store.packageByIdOrNull(o.packageId)?.name ?? '—'} × ${o.qty}',
               style: const TextStyle(
                 fontFamily: 'Cairo',
                 fontWeight: FontWeight.w700,

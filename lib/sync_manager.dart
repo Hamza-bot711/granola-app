@@ -3,6 +3,12 @@
 // عند الإقلاع. يتفعّل لاحقاً بلصق بيانات حمزة الحقيقية في appwrite_config.dart.
 // التدفق المعتمد (واتساب): حمزة يحوّل الأوردر إلى Muse، Muse يقيّده ويرفعه
 // إلى Appwrite، والتطبيق ينزّله بالمزامنة (listDocuments) عند المزامنة.
+//
+// ترتيب المزامنة (إصلاح 2026-12-29، بتصميم Gemini Adaptive):
+//   1) السحب أولاً (طلبات ثم عملاء) — فشل الدفع لا يمنع السحب أبداً.
+//   2) الدفع بعد السحب، بنسخة مهيأة فقط (toSyncJson: بلا id/notes، وstatus
+//      نصاً) — وكل سجل في try/catch مستقل، والأخطاء تُجمَع وتُعرض.
+//   3) بلا catch صامت حول السحب: فشل السحب = state error + رسالة ظاهرة.
 
 import 'package:appwrite/appwrite.dart';
 
@@ -18,11 +24,15 @@ class SyncResult {
   final String message;
   final int pushed;
   final int pulled;
+  final int pulledCustomers;
+  final List<String> errors;
   const SyncResult({
     required this.state,
     required this.message,
     this.pushed = 0,
     this.pulled = 0,
+    this.pulledCustomers = 0,
+    this.errors = const [],
   });
 }
 
@@ -77,11 +87,62 @@ class SyncManager {
     return c;
   }
 
-  /// مزامنة كاملة: دفع السجلات المحلية (طلبات، عملاء، فواتير، مدفوعات)
-  /// وسحب الطلبات من Appwrite (أوردرات واتساب عبر Muse) ودمجها.
+  static const _timeout = Duration(seconds: 20);
+  static const _pullLimit = 100;
+
+  /// سحب جدول العملاء ودمجه حسب معرّف الصف (row.$id).
+  /// (تصميم Gemini: _syncCustomers — مُكيَّف: الدمج عبر
+  /// AppStore.mergeCustomers، بلا notifyListeners لأن المخزن ليس
+  /// ChangeNotifier؛ الواجهة تُعاد رسمها بـ setState بعد المزامنة.)
+  Future<int> _pullCustomers(TablesDB db) async {
+    final list = await db
+        .listRows(
+          databaseId: _settings.databaseId,
+          tableId: 'customers',
+          queries: [Query.limit(_pullLimit)],
+        )
+        .timeout(_timeout);
+    final incoming = <Customer>[];
+    for (final row in list.rows) {
+      try {
+        final data = Map<String, dynamic>.from(row.data);
+        data['id'] ??= row.$id;
+        incoming.add(Customer.fromJson(data));
+      } catch (_) {
+        // صف عميل تالف: تخطَّ ولا تكسر المزامنة.
+      }
+    }
+    return store.mergeCustomers(incoming);
+  }
+
+  /// إنشاء عميل محلي لطلب مسحوب بلا عميل مطابق (تصميم حمزة: زبون
+  /// واتساب جديد يُسجَّل أثناء الطلب نفسه).
+  /// إن حمل الصف اسم/موقع/هاتفاً مضمّناً، يُنشأ العميل بها ويُربط الطلب به؛
+  /// وإلا يبقى الطلب بلا عميل وتعرض بطاقته «—».
+  void _ensureCustomerForOrder(OrderItem order) {
+    if (order.customerId.trim().isNotEmpty &&
+        store.customerById(order.customerId) != null) {
+      return;
+    }
+    final name = order.customerName.trim();
+    if (name.isEmpty) return;
+    final c = Customer(
+      id: order.customerId.trim().isNotEmpty
+          ? order.customerId
+          : 'c${DateTime.now().microsecondsSinceEpoch}',
+      name: name,
+      phone: order.customerPhone.trim(),
+      location: order.customerLocation.trim(),
+    );
+    store.customers.add(c);
+    order.customerId = c.id;
+  }
+
+  /// مزامنة كاملة: سحب أولاً (طلبات ثم عملاء)، ثم دفع السجلات المحلية
+  /// بنسخة مهيأة. فشل الدفع لا يمنع السحب أبداً.
   ///
   /// fallback ناعم: بلا إعداد → SyncState.disabled بلا شبكة ولا أخطاء.
-  /// أي فشل شبكة → SyncState.error مع رسالة — لا يرمي استثناءات.
+  /// أي فشل سحب → SyncState.error مع رسالة ظاهرة — لا يرمي استثناءات.
   Future<SyncResult> syncAll() async {
     if (!_settings.isConfigured) {
       _state = SyncState.disabled;
@@ -91,88 +152,112 @@ class SyncManager {
       return SyncResult(state: SyncState.disabled, message: lastMessage);
     }
     _state = SyncState.syncing;
+    final errors = <String>[];
+
+    // TablesDB هو API الحالي في appwrite 29 (Databases مهجور).
+    final db = TablesDB(_clientLive);
+
+    // ---- 1) السحب أولاً: الطلبات (أوردرات واتساب المرفوعة من Muse) ----
+    var pulled = 0;
+    var pulledCustomers = 0;
     try {
-      // TablesDB هو API الحالي في appwrite 29 (Databases مهجور).
-      final db = TablesDB(_clientLive);
-      var pushed = 0;
-      for (final o in store.orders) {
-        await db.upsertRow(
-          databaseId: _settings.databaseId,
-          tableId: 'orders',
-          rowId: o.id,
-          data: o.toJson(),
-        );
-        pushed++;
-      }
-      for (final c in store.customers) {
-        await db.upsertRow(
-          databaseId: _settings.databaseId,
-          tableId: 'customers',
-          rowId: c.id,
-          data: c.toJson(),
-        );
-        pushed++;
-      }
-      for (final inv in store.invoices) {
-        await db.upsertRow(
-          databaseId: _settings.databaseId,
-          tableId: 'invoices',
-          rowId: inv.id,
-          data: inv.toJson(),
-        );
-        pushed++;
-      }
-      for (final p in store.payments) {
-        await db.upsertRow(
-          databaseId: _settings.databaseId,
-          tableId: 'payments',
-          rowId: p.id,
-          data: p.toJson(),
-        );
-        pushed++;
-      }
-
-      // سحب الطلبات (أوردرات واتساب المرفوعة من Muse) ودمج الجديد فقط.
-      // fromJson متسامح: صفوف ناقصة الحقول (مثل الطلب التجريبي) تُسحب
-      // أيضاً بدل تخطيها — البطاقة تعرض «عميل» لغياب الزبون.
-      var pulled = 0;
-      try {
-        final list = await db.listRows(
-          databaseId: _settings.databaseId,
-          tableId: 'orders',
-        );
-        for (final row in list.rows) {
-          final exists = store.orders.any((o) => o.id == row.$id);
-          if (exists) continue;
-          try {
-            final data = Map<String, dynamic>.from(row.data);
-            // صف Appwrite لا يحمل 'id' داخل data (المعرّف في row.$id) —
-            // نضعه كي يقرأ OrderItem.fromJson المعرّف ولا يرمي.
-            data['id'] ??= row.$id;
-            store.orders.add(OrderItem.fromJson(data));
-            pulled++;
-          } catch (_) {
-            // سجل Appwrite تالف كلياً: تخطَّ ولا تكسر المزامنة.
+      final list = await db
+          .listRows(
+            databaseId: _settings.databaseId,
+            tableId: 'orders',
+            queries: [Query.limit(_pullLimit)],
+          )
+          .timeout(_timeout);
+      var addedCustomers = false;
+      for (final row in list.rows) {
+        final exists = store.orders.any((o) => o.id == row.$id);
+        if (exists) continue;
+        try {
+          final data = Map<String, dynamic>.from(row.data);
+          // صف Appwrite لا يحمل 'id' داخل data (المعرّف في row.$id) —
+          // نضعه كي يقرأ OrderItem.fromJson المعرّف ولا يرمي.
+          data['id'] ??= row.$id;
+          final order = OrderItem.fromJson(data);
+          _ensureCustomerForOrder(order);
+          if (order.customerId.trim().isNotEmpty &&
+              store.customerById(order.customerId) != null) {
+            addedCustomers = true;
           }
+          store.orders.add(order);
+          pulled++;
+        } catch (_) {
+          // سجل Appwrite تالف كلياً: تخطَّ ولا تكسر المزامنة.
         }
-        if (pulled > 0) await store.save();
-      } catch (_) {
-        // فشل السحب وحده لا يفشل المزامنة كلها (الدفع تم).
       }
-
-      _state = SyncState.synced;
-      lastMessage = 'تمت المزامنة: $pushed سجل ↑ / $pulled طلب ↓';
-      return SyncResult(
-        state: SyncState.synced,
-        message: lastMessage,
-        pushed: pushed,
-        pulled: pulled,
-      );
+      // ---- سحب العملاء (ليعرض الطلب اسم الزبون وموقعه الحقيقيين) ----
+      try {
+        pulledCustomers = await _pullCustomers(db);
+      } catch (e) {
+        errors.add('سحب العملاء فشل: $e');
+      }
+      if (pulled > 0 || pulledCustomers > 0 || addedCustomers) {
+        await store.save();
+      }
     } catch (e) {
+      // فشل السحب ليس صامتاً بعد الآن: حالة خطأ ظاهرة.
       _state = SyncState.error;
-      lastMessage = 'فشل الاتصال بـ Appwrite: $e';
-      return SyncResult(state: SyncState.error, message: lastMessage);
+      lastMessage = 'فشل سحب الطلبات من Appwrite: $e';
+      return SyncResult(
+        state: SyncState.error,
+        message: lastMessage,
+        pulled: pulled,
+        pulledCustomers: pulledCustomers,
+        errors: [...errors, lastMessage],
+      );
     }
+
+    // ---- 2) الدفع بعد السحب، بنسخة مهيأة، وكل سجل مستقل ----
+    var pushed = 0;
+    Future<void> pushOne(
+      String tableId,
+      String rowId,
+      Map<String, dynamic> data,
+    ) async {
+      try {
+        await db
+            .upsertRow(
+              databaseId: _settings.databaseId,
+              tableId: tableId,
+              rowId: rowId,
+              data: data,
+            )
+            .timeout(_timeout);
+        pushed++;
+      } catch (e) {
+        errors.add('دفع $tableId/$rowId فشل: $e');
+      }
+    }
+
+    for (final o in List<OrderItem>.from(store.orders)) {
+      await pushOne('orders', o.id, o.toSyncJson());
+    }
+    for (final c in List<Customer>.from(store.customers)) {
+      await pushOne('customers', c.id, c.toSyncJson());
+    }
+    for (final inv in List<Invoice>.from(store.invoices)) {
+      await pushOne('invoices', inv.id, inv.toSyncJson());
+    }
+    for (final p in List<Payment>.from(store.payments)) {
+      await pushOne('payments', p.id, p.toSyncJson());
+    }
+
+    _state = SyncState.synced;
+    lastMessage = errors.isEmpty
+        ? 'تمت المزامنة: $pushed سجل ↑ / $pulled طلب ↓ / $pulledCustomers عميل ↓'
+        : 'تم سحب $pulled طلب ↓ / $pulledCustomers عميل ↓، لكن الدفع فشل جزئياً (${errors.length} خطأ) — الطلبات المسحوبة ظاهرة، أعد المزامنة من الإعدادات.';
+    return SyncResult(
+      state: SyncState.synced,
+      message: lastMessage,
+      pushed: pushed,
+      pulled: pulled,
+      pulledCustomers: pulledCustomers,
+      errors: errors,
+    );
   }
 }
 

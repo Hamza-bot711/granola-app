@@ -341,10 +341,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Text(
                       _syncMessage.isEmpty
-                          ? 'أرسل Project ID و API key من cloud.appwrite.io '
-                                'لتفعيل المزامنة وتدفّق أوردرات واتساب عبر '
-                                'Muse — التطبيق يعمل كاملاً بلا إنترنت حتى '
-                                'ذلك الحين.'
+                          ? 'المزامنة مفعّلة عبر مفتاح يُحقن وقت البناء — '
+                                'أوردرات واتساب تتدفق عبر Appwrite عند الفتح، '
+                                'والتطبيق يعمل كاملاً بلا إنترنت حتى ذلك الحين.'
                           : _syncMessage,
                       style: const TextStyle(
                         fontFamily: 'Cairo',

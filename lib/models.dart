@@ -142,6 +142,15 @@ class Customer {
     'notes': notes,
   };
 
+  /// نسخة المزامنة فقط: بلا `id` (المعرّف في rowId) — مخطط Appwrite
+  /// (appwrite_setup.py) لا يحوي عمود `id`، فيرفض الصف كاملاً إن أُرسل.
+  Map<String, dynamic> toSyncJson() => {
+    'name': name,
+    'phone': phone,
+    'location': location,
+    'notes': notes,
+  };
+
   factory Customer.fromJson(Map<String, dynamic> j) => Customer(
     id: j['id'] as String,
     name: j['name'] as String,
@@ -180,6 +189,12 @@ class OrderItem {
   final String source; // whatsapp_forward أو manual
   /// ملاحظات الطلب — تُحرَّر في نموذج التعديل وتُحفظ محلياً.
   String notes;
+  /// بيانات الزبون المضمّنة في صف Appwrite إن وُجدت (يرفعها Muse عند
+  /// تقييد أوردر واتساب لزبون جديد) — تُستخدم لإنشاء العميل محلياً
+  /// وعرض اسمه/موقعه حتى قبل سحب جدول العملاء.
+  String customerName;
+  String customerLocation;
+  String customerPhone;
   OrderItem({
     required this.id,
     required this.customerId,
@@ -193,6 +208,9 @@ class OrderItem {
     required this.createdAt,
     this.source = 'manual',
     this.notes = '',
+    this.customerName = '',
+    this.customerLocation = '',
+    this.customerPhone = '',
   });
   double get remaining => sellTotal - paid;
 
@@ -209,7 +227,38 @@ class OrderItem {
     'createdAt': createdAt.toIso8601String(),
     'source': source,
     'notes': notes,
+    'customerName': customerName,
+    'customerLocation': customerLocation,
+    'customerPhone': customerPhone,
   };
+
+  /// نسخة المزامنة فقط — تطابق مخطط جدول `orders` في Appwrite
+  /// (appwrite_setup.py): بلا `id` ولا `notes` ولا حقول الزبون المضمّنة
+  /// (لا أعمدة لها)، و`status` نصاً لا رقماً.
+  Map<String, dynamic> toSyncJson() => {
+    'customerId': customerId,
+    'recipeId': recipeId,
+    'packageId': packageId,
+    'qty': qty,
+    'sellTotal': sellTotal,
+    'paid': paid,
+    'deliveryCost': deliveryCost,
+    'status': statusSyncName(status),
+    'createdAt': createdAt.toIso8601String(),
+    'source': source,
+  };
+
+  /// اسم الحالة كما يُخزَّن نصاً في Appwrite: new / ready / delivered.
+  static String statusSyncName(OrderStatus s) {
+    switch (s) {
+      case OrderStatus.newOrder:
+        return 'new';
+      case OrderStatus.ready:
+        return 'ready';
+      case OrderStatus.delivered:
+        return 'delivered';
+    }
+  }
 
   factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
     id: j['id'] as String? ?? '',
@@ -226,6 +275,11 @@ class OrderItem {
     createdAt: _parseDate(j['createdAt']),
     source: j['source'] as String? ?? 'manual',
     notes: j['notes'] as String? ?? '',
+    customerName:
+        j['customerName'] as String? ?? j['name'] as String? ?? '',
+    customerLocation: j['customerLocation'] as String? ?? '',
+    customerPhone:
+        j['customerPhone'] as String? ?? j['phone'] as String? ?? '',
   );
 }
 
@@ -296,6 +350,14 @@ class Payment {
     'method': method,
   };
 
+  /// نسخة المزامنة فقط: بلا `id`.
+  Map<String, dynamic> toSyncJson() => {
+    'orderId': orderId,
+    'amount': amount,
+    'date': date.toIso8601String(),
+    'method': method,
+  };
+
   factory Payment.fromJson(Map<String, dynamic> j) => Payment(
     id: j['id'] as String,
     orderId: j['orderId'] as String,
@@ -323,6 +385,15 @@ class Invoice {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    'ingredientId': ingredientId,
+    'supplier': supplier,
+    'qty': qty,
+    'totalPrice': totalPrice,
+    'date': date.toIso8601String(),
+  };
+
+  /// نسخة المزامنة فقط: بلا `id`.
+  Map<String, dynamic> toSyncJson() => {
     'ingredientId': ingredientId,
     'supplier': supplier,
     'qty': qty,

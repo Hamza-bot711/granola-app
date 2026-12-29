@@ -6,6 +6,7 @@ import '../calculator.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'customer_detail.dart';
 
 class CustomersScreen extends StatefulWidget {
   final AppStore store;
@@ -78,7 +79,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
             final due = widget.store.orders
                 .where((o) => o.customerId == c.id)
                 .fold(0.0, (s, o) => s + o.remaining);
-            return HabbaWhiteCard(
+            return InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      CustomerDetailScreen(store: widget.store, customer: c),
+                ),
+              ),
+              child: HabbaWhiteCard(
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: HabbaColors.green.withValues(alpha: 0.12),
@@ -128,7 +137,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         size: 24,
                       ),
               ),
-            ).stagger(0);
+            ),
+            );
           }),
       ],
     );

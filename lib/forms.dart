@@ -51,9 +51,14 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
   final bool needNewCustomer = existing == null && store.customers.isEmpty;
   final nameCtrl = TextEditingController();
   final phoneCtrl = TextEditingController();
+  final locationCtrl = TextEditingController();
 
   String customerId = existing?.customerId ??
       (store.customers.isNotEmpty ? store.customers.first.id : '');
+  // قيمة القائمة الابتدائية: null عند غياب العميل أو عدم وجوده في
+  // القائمة (طلب مسحوب بلا عميل) — قيمة غير موجودة تنهار في التطوير.
+  String? customerValue =
+      store.customers.any((c) => c.id == customerId) ? customerId : null;
   String recipeId =
       existing?.recipeId ?? (store.recipes.isNotEmpty ? store.recipes.first.id : 'plain');
   String packageId = existing?.packageId ??
@@ -118,17 +123,26 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                           decoration: const InputDecoration(
                               labelText: 'هاتف العميل (اختياري)'),
                         ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: locationCtrl,
+                          decoration: const InputDecoration(
+                              labelText: 'الموقع (عنوان العميل)'),
+                        ),
                       ] else ...[
                         DropdownButtonFormField<String>(
-                          initialValue: customerId,
+                          initialValue: customerValue,
+                          hint: const Text('اختر العميل (اختياري)'),
                           decoration:
                               const InputDecoration(labelText: 'العميل'),
                           items: store.customers
                               .map((c) => DropdownMenuItem(
                                   value: c.id, child: Text(c.name)))
                               .toList(),
-                          onChanged: (v) =>
-                              setSheetState(() => customerId = v!),
+                          onChanged: (v) => setSheetState(() {
+                            customerValue = v;
+                            if (v != null) customerId = v;
+                          }),
                         ),
                       ],
                       const SizedBox(height: 12),
@@ -258,7 +272,7 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
                                   .addCustomer(
                                       nameCtrl.text.trim(),
                                       phoneCtrl.text.trim(),
-                                      '',
+                                      locationCtrl.text.trim(),
                                   )
                                   .id;
                             }

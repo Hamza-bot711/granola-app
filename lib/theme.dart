@@ -5,7 +5,6 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'models.dart';
 import 'product_images.dart';
@@ -329,7 +328,9 @@ ThemeData habbaDarkTheme() {
   );
 }
 
-/// بطاقة فاخرة: زجاج سائل فوق خلفية كريمي، بحدّ ذهبي وظل ناعم.
+/// بطاقة فاخرة: كانت زجاج سائل (GlassContainer) — أُزيل الزجاج لإصلاح
+/// بطء التمرير (شيدر لكل بطاقة + طبقة بملء الشاشة). الآن بطاقة كريمي
+/// عادية بحدّ ذهبي وظل ناعم — نفس الشكل، بلا تكلفة الشيدر.
 class HabbaCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -340,7 +341,22 @@ class HabbaCard extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    return GlassContainer.card(padding: padding, child: child);
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: HabbaColors.creamCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: HabbaColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: HabbaColors.green.withValues(alpha: 0.10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
   }
 }
 
@@ -455,20 +471,15 @@ class HabbaHeroImage extends StatelessWidget {
   }
 }
 
-/// حركة موشن موحّدة لقوائم البطاقات: ظهور تدريجي متدرّج من الأسفل.
+/// حركة موشن موحّدة لقوائم البطاقات: كانت ظهوراً تدريجياً متدرّجاً
+/// (fade + slide لكل بطاقة) — أُزيلت لإصلاح بطء التمرير؛ البطاقات
+/// تظهر فوراً بلا حركة متكررة. تُبقى الدالة للتوافق مع الاستدعاءات.
 extension HabbaStagger on Widget {
-  Widget stagger(int index) =>
-      animate(delay: (index * 70).ms)
-          .fadeIn(duration: 350.ms)
-          .slideY(begin: 0.18, end: 0, duration: 350.ms);
+  Widget stagger(int index) => this;
 }
 
-/// زر ذهبي نابض (CTA).
+/// زر ذهبي نابض (CTA): كان نبضاً متكرراً إلى الأبد (يعيد رسم الواجهة
+/// كل 900ms حتى بدون تمرير) — أُزيل؛ الزر ثابت الآن.
 extension HabbaPulse on Widget {
-  Widget pulseCta() => animate(onPlay: (c) => c.repeat(reverse: true)).scale(
-    begin: const Offset(1, 1),
-    end: const Offset(1.02, 1.02),
-    duration: 900.ms,
-    curve: Curves.easeInOut,
-  );
+  Widget pulseCta() => this;
 }

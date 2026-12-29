@@ -85,14 +85,14 @@ void main() {
       final result = await mgr.syncAll();
       // ignore: avoid_print
       print('SYNC => ${result.state} pushed=${result.pushed} pulled=${result.pulled} msg=${result.message}');
-      expect(result.state, anyOf(SyncState.synced, SyncState.error));
-      if (result.state == SyncState.synced) {
-        expect(
-          store.orders.any((o) => o.id == '6b336d4a0027dffc3448'),
-          isTrue,
-          reason: 'الطلب التجريبي يجب أن يُسحب من Appwrite بعد المزامنة',
-        );
-      }
+      // صارم: المزامنة يجب أن تنجح فعلاً — قبول حالة error كان يخفي
+      // فشل المزامنة ويجعل الاختبار أخضر ظاهرياً.
+      expect(result.state, SyncState.synced);
+      expect(
+        store.orders.any((o) => o.id == '6b336d4a0027dffc3448'),
+        isTrue,
+        reason: 'الطلب التجريبي يجب أن يُسحب من Appwrite بعد المزامنة',
+      );
     },
     skip: liveSkip,
     timeout: const Timeout(Duration(seconds: 60)),

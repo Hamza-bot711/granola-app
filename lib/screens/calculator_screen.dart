@@ -51,10 +51,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   @override
   Widget build(BuildContext context) {
     final recipe = widget.store.recipeById(recipeId);
-    // المكوّن المُحرِّك: الكمية التي يدخلها المستخدم تُقاس به.
-    final driver = baseIngredients.firstWhere(
+    // المكوّن المُحرِّك: الكمية التي يدخلها المستخدم تُقاس به —
+    // كل مكونات الوصفة (أساس + نكهة + زيت)، لا الأساس فقط.
+    final drivers = driverOptions(recipe);
+    final driver = drivers.firstWhere(
       (b) => b.id == driverId,
-      orElse: () => baseIngredients.first,
+      orElse: () => drivers.first,
     );
     // مكافئ الشوفان: factor = الكمية / refGrams للمحرِّك، ثم نمرّر
     // (factor × 50) لـ calculateBatch ليبقى المنطق النقي كما هو.
@@ -225,12 +227,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               DropdownButton<String>(
                 value: driverId,
                 isExpanded: true,
-                items: baseIngredients
+                items: drivers
                     .map(
                       (b) => DropdownMenuItem(
                         value: b.id,
                         child: Text(
-                          '${b.name} — ${fmt(b.refGrams, 0)} غ',
+                          '${b.name} — ${fmt(b.refGrams, 0)} ${b.unit}',
                           style: const TextStyle(fontFamily: 'Cairo'),
                         ),
                       ),
@@ -238,9 +240,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     .toList(),
                 onChanged: (v) {
                   if (v == null) return;
-                  final b = baseIngredients.firstWhere(
+                  final b = drivers.firstWhere(
                     (x) => x.id == v,
-                    orElse: () => baseIngredients.first,
+                    orElse: () => drivers.first,
                   );
                   setState(() {
                     driverId = v;
@@ -257,7 +259,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                 ],
                 decoration: fieldDeco(
-                  label: 'إدخال مباشر — جرامات ${driver.name}',
+                  label: 'إدخال مباشر — ${driver.unit} ${driver.name}',
                   hint: 'اكتب أي كمية بالجرام وتُحسب كل المكونات فوراً',
                 ),
                 onChanged: (v) {
@@ -275,7 +277,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   final sel = oats == g;
                   return ChoiceChip(
                     label: Text(
-                      '${g.toStringAsFixed(0)} غ',
+                      '${g.toStringAsFixed(0)} ${driver.unit}',
                       style: const TextStyle(fontFamily: 'Cairo'),
                     ),
                     selected: sel,
@@ -296,7 +298,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     onPressed: oats > 1 ? () => _setOats(oats - 1) : null,
                   ),
                   Text(
-                    '${oats.toStringAsFixed(0)} غ ${driver.name}',
+                    '${oats.toStringAsFixed(0)} ${driver.unit} ${driver.name}',
                     style: const TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 22,
@@ -382,7 +384,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                 calc.grams[b.id] ?? 0,
                                 'غ',
                                 calc.costs[b.id] ?? 0,
-                              ).stagger(e.key);
+                              );
                             }),
                             costRow('زيت جوز هند', calc.grams['oil'] ?? 0, 'مل', calc.costs['oil'] ?? 0),
                             const Divider(height: 18),
@@ -530,7 +532,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
             ],
           ),
-        ).stagger(7),
+        ),
         if (profit < 0)
           const Padding(
             padding: EdgeInsets.only(top: 8),

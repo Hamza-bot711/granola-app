@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import 'appwrite_config.dart';
@@ -23,7 +22,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // الخط مضمّن كأصل في التطبيق — لا تحميل من الإنترنت عند التشغيل.
   GoogleFonts.config.allowRuntimeFetching = false;
-  await LiquidGlassWidgets.initialize();
   // الحفظ المحلي: Hive box في مستندات التطبيق — البيانات تنجو من
   // إعادة التشغيل. initFlutter قد يفشل على الويب/الاختبار — نتجاهله.
   try {
@@ -62,6 +60,8 @@ class _HabbaAppState extends State<HabbaApp> {
   late final AppStore store = widget.store ?? AppStore();
   late bool _storeReady;
   int _index = 0;
+  // الافتتاحية المتحركة عند كل إقلاع (1.5 ثانية ثم الرئيسية).
+  bool _showSplash = true;
 
   @override
   void initState() {
@@ -154,43 +154,39 @@ class _HabbaAppState extends State<HabbaApp> {
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    'assets/logo-habba-icon.png',
-                    width: 38,
-                    height: 38,
-                    fit: BoxFit.cover,
-                    cacheWidth: 114, // 3× — فك ترميز أصغر عند التمرير.
-                  ),
+                // الشعار الشفاف مباشرة — بلا ClipRRect ولا خلفية ولا حدود
+                // (الملف نفسه شفاف الآن، فلا يظهر مربع كريمي على الأخضر).
+                Image.asset(
+                  'assets/logo-habba-icon.png',
+                  width: 38,
+                  height: 38,
+                  fit: BoxFit.contain,
+                  cacheWidth: 114, // 3× — فك ترميز أصغر عند التمرير.
                 ),
                 const SizedBox(width: 10),
                 Text(_titles[_index]),
               ],
             ),
           ),
-          // طبقة زجاج سائل واحدة لكل الشاشات (أداء أفضل من طبقة لكل بطاقة).
-          // quality: standard — طبقة الـshader الخفيفة الموصى بها للقوائم
-          // القابلة للتمرير (5-10× أسرع من BackdropFilter، وتُرسم صحيحاً
-          // أثناء التمرير) — ملاحظة حمزة: التمرير كان يعلق على شاشة 120Hz.
-          body: !_storeReady
+          // بلا طبقة زجاج سائل بملء الشاشة (إصلاح بطء التمرير): الشيدر
+          // كان يُعاد تركيبه مع كل إطار تمرير على شاشة 120Hz.
+          body: _showSplash
+              ? SplashScreen(onDone: () => setState(() => _showSplash = false))
+              : !_storeReady
               ? const Center(
                   child: CircularProgressIndicator(color: HabbaColors.gold),
                 )
-              : AdaptiveLiquidGlassLayer(
-                  quality: GlassQuality.standard,
-                  child: PageTransitionSwitcher(
-                    duration: const Duration(milliseconds: 350),
-                    transitionBuilder: (child, animation, secondaryAnimation) =>
-                        FadeThroughTransition(
-                          animation: animation,
-                          secondaryAnimation: secondaryAnimation,
-                          child: child,
-                        ),
-                    child: KeyedSubtree(
-                      key: ValueKey<int>(_index),
-                      child: pages[_index],
-                    ),
+              : PageTransitionSwitcher(
+                  duration: const Duration(milliseconds: 350),
+                  transitionBuilder: (child, animation, secondaryAnimation) =>
+                      FadeThroughTransition(
+                        animation: animation,
+                        secondaryAnimation: secondaryAnimation,
+                        child: child,
+                      ),
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_index),
+                    child: pages[_index],
                   ),
                 ),
           bottomNavigationBar: BottomNavigationBar(

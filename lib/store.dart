@@ -176,6 +176,51 @@ class AppStore {
       recipes.firstWhere((r) => r.id == id, orElse: () => recipes.first);
   Package packageById(String id) =>
       packages.firstWhere((p) => p.id == id, orElse: () => packages.first);
+
+  /// بحث متسامح: null عند غياب المعرّف أو عدم وجوده — بطاقة الطلب تعرض
+  /// «—» بدل أول وصفة/عبوة افتراضية (مضلِّلة لطلب مسحوب بلا ربط).
+  Recipe? recipeByIdOrNull(String id) {
+    if (id.trim().isEmpty) return null;
+    for (final r in recipes) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  Package? packageByIdOrNull(String id) {
+    if (id.trim().isEmpty) return null;
+    for (final p in packages) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// دمج عملاء مسحوبين من Appwrite حسب معرّف الصف (row.$id) — بلا
+  /// تكرار. (تصميم Gemini: mergeCustomersByRowId — بلا notifyListeners
+  /// لأن AppStore هنا ليس ChangeNotifier؛ الواجهة تُعاد رسمها بـ setState
+  /// بعد المزامنة في main.dart.)
+  /// يرجع عدد العملاء الجدد المضافين.
+  int mergeCustomers(List<Customer> incoming) {
+    var added = 0;
+    for (final c in incoming) {
+      if (customers.any((x) => x.id == c.id)) continue;
+      customers.add(c);
+      added++;
+    }
+    if (added > 0) _persist();
+    return added;
+  }
+
+  /// طلبات عميل واحد (لصفحة تفاصيل الزبون).
+  List<OrderItem> ordersForCustomer(String customerId) =>
+      orders.where((o) => o.customerId == customerId).toList();
+
+  double totalPaidFor(String customerId) => ordersForCustomer(
+    customerId,
+  ).fold(0.0, (s, o) => s + o.paid);
+  double totalRemainingFor(String customerId) => ordersForCustomer(
+    customerId,
+  ).fold(0.0, (s, o) => s + o.remaining);
   Ingredient? ingredientById(String id) {
     for (final i in ingredients) {
       if (i.id == id) return i;
@@ -451,7 +496,7 @@ class AppStore {
       if (o.remaining > 0) {
         final c = customerById(o.customerId);
         out.add(
-          'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ريال (طلب ${o.id.substring(1, 7)})',
+          'باقي على ${c?.name ?? 'عميل'}: ${fmtInt(o.remaining)} ريال (طلب ${o.id.length >= 7 ? o.id.substring(1, 7) : o.id})',
         );
       }
       if (o.status != OrderStatus.delivered) {

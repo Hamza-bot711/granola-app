@@ -33,22 +33,20 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       children: [
         Center(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Image.asset(
-              'assets/logo-habba-only.png',
-              height: 72,
-              width: 200,
-              fit: BoxFit.contain,
-              cacheWidth: 600, // 3× — فك ترميز أصغر عند التمرير.
-              errorBuilder: (c, e, s) => const Text(
-                'حَبّة',
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  color: HabbaColors.green,
-                ),
+          // الشعار الشفاف مباشرة — بلا ClipRRect ولا خلفية (الملف شفاف).
+          child: Image.asset(
+            'assets/logo-habba-only.png',
+            height: 72,
+            width: 200,
+            fit: BoxFit.contain,
+            cacheWidth: 600, // 3× — فك ترميز أصغر عند التمرير.
+            errorBuilder: (c, e, s) => const Text(
+              'حَبّة',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 32,
+                fontWeight: FontWeight.w900,
+                color: HabbaColors.green,
               ),
             ),
           ),
