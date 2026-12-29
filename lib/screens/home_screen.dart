@@ -1,426 +1,622 @@
-// الرئيسية — لوحة تحكم KPI (موكأب f1 المعتمد):
-// 4 بطاقات KPI + شبكة إجراءات سريعة + تغذية تنبيهات + عرض تسويقي
-// + شبكة خدمات بأيقونات (تحل محل أزرار chips).
+// الرئيسية — واجهة البطل v2 المعتمدة لتطبيق حَبّة:
+// صورة بطل كاملة مع الشعار والعبارة الترحيبية + شريط أفقي لبطاقات النكهات
+// الأربع (سادة، زبيب ودبس، شوكولاتة، فواكه مجففة) + شريط «ملخص اليوم»
+// المختصر (المبيعات/المدفوع/المتبقي) + بطاقة تنبيه مختصرة + زر «طلب جديد» الذهبي.
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../calculator.dart';
 import '../forms.dart';
+import '../models.dart';
 import '../product_images.dart';
 import '../store.dart';
 import '../theme.dart';
-import 'common.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final AppStore store;
   final ValueChanged<int> onNavigate;
+
   const HomeScreen({super.key, required this.store, required this.onNavigate});
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  static const List<String> _featuredIds = [
+    'plain',
+    'raisin',
+    'chocolate',
+    'fruits',
+  ];
+
+  static const Map<String, String> _shortNames = {
+    'plain': 'سادة',
+    'raisin': 'زبيب ودبس',
+    'chocolate': 'شوكولاتة',
+    'fruits': 'فواكه مجففة',
+  };
+
+  static const Map<String, String> _flavorAssets = {
+    'plain': 'assets/flavor-plain.jpg',
+    'raisin': 'assets/flavor-raisin.jpg',
+    'chocolate': 'assets/flavor-chocolate.jpg',
+    'fruits': 'assets/flavor-fruits.jpg',
+  };
+
+  Future<void> _openOrderForm(
+    BuildContext context, {
+    String? initialRecipeId,
+  }) async {
+    await showOrderForm(
+      context,
+      widget.store,
+      initialRecipeId: initialRecipeId,
+    );
+    if (mounted) setState(() {});
+  }
+
+  String _priceFor(String recipeId, double roundPrice) {
+    if (recipeId == 'fruits') return '8,000 ر.ي';
+    return '${fmtInt(roundPrice)} ر.ي';
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final store = widget.store;
+    final imgStore = ProductImageStore.instance;
     final rems = store.reminders();
-    final paidCount = store.orders
-        .where((o) => o.remaining <= 0)
-        .length;
-    final dueCount = store.orders
-        .where((o) => o.remaining > 0)
-        .map((o) => o.customerId)
-        .toSet()
-        .length;
+    final roundPrice =
+        store.packageByIdOrNull('round')?.sellPrice ??
+        (store.packages.isNotEmpty ? store.packages.first.sellPrice : 6000.0);
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      children: [
-        Center(
-          child: Image.asset(
-            'assets/logo-habba-only.png',
-            height: 72,
-            width: 200,
-            fit: BoxFit.contain,
-            cacheWidth: 600, // 3× — فك ترميز أصغر عند التمرير.
-            errorBuilder: (c, e, s) => const Text(
-              'حَبّة',
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 32,
-                fontWeight: FontWeight.w900,
-                color: HabbaColors.green,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          'سناك صحي خالٍ من المضافات',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: 13,
-            fontWeight: FontWeight.w600, // نص جسم — w600
-            color: HabbaColors.muted,
-          ),
-        ),
-        const SizedBox(height: 12),
+    final recipesById = {for (final r in store.recipes) r.id: r};
+    final featuredRecipes = <Recipe>[
+      for (final id in _featuredIds)
+        if (recipesById[id] != null) recipesById[id]!,
+    ];
 
-        // ---- لوحة KPI 2×2 (موكأب f1) ----
-        // mainAxisExtent بدل childAspectRatio: ارتفاع ثابت يستوعب المحتوى
-        // (أيقونة 44 + ثلاثة أسطر نص + الحشو) فلا يُقصّ السطر الوصفي أو
-        // القيمة — ملاحظة حمزة: «0 ر.ي» كانت مبتورة عند الحافة السفلية.
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          mainAxisExtent: 110,
-          children: [
-            KpiCard(
-              icon: HugeIcons.strokeRoundedTrendingUp,
-              label: 'المبيعات',
-              value: '${fmtInt(store.totalSales)} ر.ي',
-              sublabel: '${store.orders.length} طلب مسجّل',
-              color: HabbaColors.green,
-            ).stagger(0),
-            KpiCard(
-              icon: HugeIcons.strokeRoundedWallet01,
-              label: 'المدفوع',
-              value: '${fmtInt(store.totalPaid)} ر.ي',
-              sublabel: '$paidCount طلبات مسدّدة',
-              color: HabbaColors.green,
-            ).stagger(1),
-            KpiCard(
-              icon: HugeIcons.strokeRoundedAlertCircle,
-              label: 'الباقي على العملاء',
-              value: '${fmtInt(store.totalRemaining)} ر.ي',
-              sublabel: '$dueCount عملاء عليهم رصيد',
-              color: HabbaColors.gold, // ذهبي = يحتاج انتباه
-            ).stagger(2),
-            KpiCard(
-              icon: HugeIcons.strokeRoundedProfit,
-              label: 'الربح الصافي',
-              value: '${fmtInt(store.totalProfit)} ر.ي',
-              sublabel: 'تقديري من التكاليف',
-              color: HabbaColors.green,
-            ).stagger(3),
-          ],
-        ),
-        const SizedBox(height: 12),
+    return ListenableBuilder(
+      listenable: imgStore,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.only(bottom: 12),
+        children: [
+          // 1. صورة البطل مع الشعار والعبارة الترحيبية فوق تدرّج كريمي ناعم.
+          _HeroBanner(imgStore: imgStore),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 14),
 
-        // ---- شبكة إجراءات سريعة (موكأب f1) ----
-        Row(
-          children: [
-            Expanded(
-              child: _QuickAction(
-                icon: HugeIcons.strokeRoundedShoppingBag01,
-                label: 'طلب جديد',
-                color: HabbaColors.gold,
-                filled: true,
-                onTap: () => showOrderForm(context, store),
-              ).pulseCta(),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _QuickAction(
-                icon: HugeIcons.strokeRoundedUserGroup,
-                label: 'عميل جديد',
-                onTap: () => onNavigate(4),
-              ).stagger(4),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _QuickAction(
-                icon: HugeIcons.strokeRoundedInvoice,
-                label: 'تسجيل فاتورة',
-                onTap: () => showInvoiceForm(context, store),
-              ).stagger(5),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _QuickAction(
-                icon: HugeIcons.strokeRoundedCalculator01,
-                label: 'الحاسبة',
-                onTap: () => onNavigate(1),
-              ).stagger(6),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // ---- تغذية التنبيهات ----
-        if (rems.isNotEmpty) ...[
+          // 2. عنوان قسم النكهات + زر «عرض الكل» (ينقل إلى شاشة الوصفات).
           Row(
             children: [
-              const HugeIcon(
-                icon: HugeIcons.strokeRoundedBellRing,
-                color: HabbaColors.gold,
-                size: 22,
+              const Expanded(
+                child: Text(
+                  'نكهات جرانولا حَبّة',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: HabbaColors.green,
+                    height: 1.3,
+                  ),
+                ),
               ),
-              const SizedBox(width: 8),
-              const Text(
-                'التنبيهات',
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: HabbaColors.green,
+              TextButton(
+                onPressed: () => widget.onNavigate(2),
+                style: TextButton.styleFrom(
+                  foregroundColor: HabbaColors.gold,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'عرض الكل',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: HabbaColors.gold,
+                    height: 1.3,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          ...rems.asMap().entries.map(
-            (e) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: HabbaWhiteCard(
-                child: ListTile(
-                  dense: true,
-                  leading: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedBellRing,
-                    color: HabbaColors.gold,
-                    size: 26,
+          const SizedBox(height: 8),
+
+          // 3. بطاقات النكهات الأفقية (4 نكهات معتمدة، بدون زعتر).
+          SizedBox(
+            height: 158,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: featuredRecipes.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final recipe = featuredRecipes[index];
+                final shortName = _shortNames[recipe.id] ?? recipe.name;
+                final assetPath =
+                    _flavorAssets[recipe.id] ?? 'assets/flavor-plain.jpg';
+                return _FlavorCard(
+                  recipeId: recipe.id,
+                  assetPath: assetPath,
+                  shortName: shortName,
+                  priceText: _priceFor(recipe.id, roundPrice),
+                  imgStore: imgStore,
+                  onTap: () => _openOrderForm(
+                    context,
+                    initialRecipeId: recipe.id,
                   ),
-                  title: Text(
-                    e.value,
-                    style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ).stagger(7),
-          ),
-          const SizedBox(height: 4),
-        ],
-
-        // ---- بطاقة العرض التسويقي (موكأب f1) ----
-        _MarketingCard(store: store).animate().fadeIn(duration: 400.ms, delay: 500.ms),
-        const SizedBox(height: 12),
-
-        // ---- شبكة الخدمات بأيقونات (موكأب f1) ----
-        const Text(
-          'كل الخدمات',
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: HabbaColors.green,
-          ),
-        ),
-        const SizedBox(height: 8),
-        GridView.count(
-          crossAxisCount: 4,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          // ارتفاع ثابت يستوعب الأيقونة (46) + المسافة (8) + التسمية
-          // (13px) + الحشو — بلا قصّ من الأسفل (ملاحظة اللقطات).
-          mainAxisExtent: 122,
-          children: [
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedCalculator01,
-              label: 'الحاسبة',
-              onTap: () => onNavigate(1),
-            ).stagger(8),
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedCookingPot,
-              label: 'الوصفات',
-              onTap: () => onNavigate(2),
-            ).stagger(9),
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedPackage01,
-              label: 'العبوات',
-              onTap: () => onNavigate(3),
-            ).stagger(10),
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedUserGroup,
-              label: 'العملاء',
-              onTap: () => onNavigate(4),
-            ).stagger(11),
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedReceipt,
-              label: 'الطلبات',
-              onTap: () => onNavigate(5),
-            ).stagger(12),
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedWarehouse,
-              label: 'المخزون',
-              onTap: () => onNavigate(6),
-            ).stagger(13),
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedBarChart,
-              label: 'التقارير',
-              onTap: () => onNavigate(7),
-            ).stagger(14),
-            ServiceTile(
-              icon: HugeIcons.strokeRoundedSettings01,
-              label: 'الإعدادات',
-              onTap: () => onNavigate(8),
-            ).stagger(15),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// إجراء سريع — زر أيقونة + اسم.
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color = HabbaColors.green,
-    this.filled = false,
-  });
-
-  final List<List<dynamic>> icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color color;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: filled ? color : HabbaColors.creamCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: filled ? color : HabbaColors.border,
-          ),
-        ),
-        child: Column(
-          children: [
-            HugeIcon(icon: icon, color: filled ? Colors.white : color, size: 24),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: filled ? Colors.white : HabbaColors.ink,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// بطاقة العرض التسويقي: صورة منتج محلية + «4 نكهات + 4 كوكيز — 7,000»
-/// + ملاحظة المراجعة + زر اطلب الآن (موكأب f1).
-class _MarketingCard extends StatelessWidget {
-  const _MarketingCard({required this.store});
-
-  final AppStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    final imgStore = ProductImageStore.instance;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: HabbaColors.gold, width: 1.5),
-        color: HabbaColors.creamCard,
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 86,
-              height: 86,
-              child: imgStore.imageFor(
-                ProductImageStore.heroKey,
-                Image.asset(
-                  'assets/hero-packs.jpg',
-                  width: 86,
-                  height: 86,
-                  fit: BoxFit.cover,
-                  cacheWidth: 258, // 3× — فك ترميز أصغر عند التمرير.
-                  errorBuilder: (c, e, s) => Container(
-                    color: HabbaColors.cream,
-                    alignment: Alignment.center,
-                    child: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedCookie,
-                      color: HabbaColors.gold,
-                      size: 40,
-                    ),
-                  ),
-                ),
-              ),
+                ).stagger(index);
+              },
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
+          const SizedBox(height: 12),
+
+          // 4. شريط «ملخص اليوم» المختصر (المبيعات / المدفوع / المتبقي).
+          HabbaWhiteCard(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // سطران مقصودان بدل التفاف عشوائي: «ر.ي» كانت تهبط
-                // سطراً لوحدها في لقطة حمزة — السعر الآن سطر ذهبي مستقل.
-                const Text(
-                  '4 نكهات + 4 كوكيز',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: HabbaColors.green,
-                  ),
-                ),
-                const Text(
-                  '7,000 ر.ي',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: HabbaColors.gold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'عرض تسويقي — راجعه قبل التثبيت كعرض دائم.',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: HabbaColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ElevatedButton.icon(
-                    onPressed: () => showOrderForm(context, store),
-                    icon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedShoppingBag01,
+                const Row(
+                  children: [
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedBarChart,
                       color: HabbaColors.green,
                       size: 20,
                     ),
-                    label: const Text(
-                      'اطلب الآن',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontWeight: FontWeight.w800,
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'ملخص اليوم',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: HabbaColors.green,
+                          height: 1.3,
+                        ),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _StatCell(
+                          label: 'المبيعات',
+                          value: '${fmtInt(store.totalSales)} ر.ي',
+                          valueColor: HabbaColors.green,
+                        ),
+                      ),
+                      const VerticalDivider(
+                        width: 12,
+                        thickness: 1,
+                        color: HabbaColors.border,
+                      ),
+                      Expanded(
+                        child: _StatCell(
+                          label: 'المدفوع',
+                          value: '${fmtInt(store.totalPaid)} ر.ي',
+                          valueColor: HabbaColors.green,
+                        ),
+                      ),
+                      const VerticalDivider(
+                        width: 12,
+                        thickness: 1,
+                        color: HabbaColors.border,
+                      ),
+                      Expanded(
+                        child: _StatCell(
+                          label: 'المتبقي',
+                          value: '${fmtInt(store.totalRemaining)} ر.ي',
+                          valueColor: HabbaColors.gold,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
+
+          // 5. شريط التنبيه (يظهر فقط عند وجود تذكيرات).
+          if (rems.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            HabbaWhiteCard(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const HugeIcon(
+                    icon: HugeIcons.strokeRoundedBellRing,
+                    color: HabbaColors.gold,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      rems.first,
+                      maxLines: 2,
+                      softWrap: true,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: HabbaColors.ink,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  if (rems.length > 1) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: HabbaColors.gold,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '+${rems.length - 1}',
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: HabbaColors.green,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+
+          // 6. الزر الذهبي الرئيسي «طلب جديد».
+          SizedBox(
+            height: 56,
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _openOrderForm(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: HabbaColors.gold,
+                foregroundColor: HabbaColors.green,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                minimumSize: const Size.fromHeight(56),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 4,
+                shadowColor: HabbaColors.gold.withValues(alpha: 0.4),
+              ),
+              icon: const HugeIcon(
+                icon: HugeIcons.strokeRoundedShoppingBag01,
+                color: HabbaColors.green,
+                size: 22,
+              ),
+              label: const Text(
+                'طلب جديد',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  color: HabbaColors.green,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// بانر البطل العلوي: صورة وعاء الجرانولا مع تدرّج كريمي علوي لإبراز الشعار.
+class _HeroBanner extends StatelessWidget {
+  const _HeroBanner({required this.imgStore});
+
+  final ProductImageStore imgStore;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      child: SizedBox(
+        height: 240,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            imgStore.imageFor(
+              ProductImageStore.heroKey,
+              Image.asset(
+                'assets/hero-bowl.jpg',
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: 240,
+                cacheWidth: 1080,
+                gaplessPlayback: true,
+                errorBuilder: (c, e, s) => Container(
+                  color: HabbaColors.cream,
+                  alignment: Alignment.center,
+                  child: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedCookie,
+                    color: HabbaColors.gold,
+                    size: 48,
+                  ),
+                ),
+              ),
+              width: double.infinity,
+              height: 240,
+              fit: BoxFit.cover,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.34, 0.56],
+                  colors: [
+                    HabbaColors.cream.withValues(alpha: 0.95),
+                    HabbaColors.cream.withValues(alpha: 0.78),
+                    HabbaColors.cream.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(
+                      'assets/logo-habba-only.png',
+                      height: 56,
+                      fit: BoxFit.contain,
+                      cacheWidth: 400,
+                      errorBuilder: (c, e, s) => const Text(
+                        'حَبّة',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                          color: HabbaColors.green,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'سناك صحي خالٍ من المضافات',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: HabbaColors.green,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقة نكهة في الشريط الأفقي: صورة برطمان + شارة «+» ذهبية + اسم مختصر وسعر.
+class _FlavorCard extends StatelessWidget {
+  const _FlavorCard({
+    required this.recipeId,
+    required this.assetPath,
+    required this.shortName,
+    required this.priceText,
+    required this.imgStore,
+    required this.onTap,
+  });
+
+  final String recipeId;
+  final String assetPath;
+  final String shortName;
+  final String priceText;
+  final ProductImageStore imgStore;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 132,
+      height: 158,
+      child: Material(
+        color: HabbaColors.creamCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: HabbaColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 88,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    imgStore.imageFor(
+                      ProductImageStore.recipeKey(recipeId),
+                      Image.asset(
+                        assetPath,
+                        width: 132,
+                        height: 88,
+                        fit: BoxFit.cover,
+                        cacheWidth: 396,
+                        gaplessPlayback: true,
+                        errorBuilder: (c, e, s) => Container(
+                          color: HabbaColors.cream,
+                          alignment: Alignment.center,
+                          child: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCookie,
+                            color: HabbaColors.gold,
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                      width: 132,
+                      height: 88,
+                      fit: BoxFit.cover,
+                    ),
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: HabbaColors.gold,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.22),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: const HugeIcon(
+                          icon: HugeIcons.strokeRoundedPlusSign,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          shortName,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: HabbaColors.ink,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          priceText,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: HabbaColors.gold,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// خلية إحصائية مفردة داخل شريط «ملخص اليوم».
+class _StatCell extends StatelessWidget {
+  const _StatCell({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: HabbaColors.muted,
+              height: 1.3,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: valueColor,
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

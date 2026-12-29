@@ -47,7 +47,7 @@ Future<void> _submit(BuildContext context, Future<void> Function() save) async {
 // بلا عملاء: حقل «عميل جديد» داخل النموذج نفسه (قرار البطاقة: إدخال سلس
 // دون إجبار المستخدم على زيارة شاشة العملاء أولاً).
 Future<void> showOrderForm(BuildContext context, AppStore store,
-    {OrderItem? existing}) {
+    {OrderItem? existing, String? initialRecipeId}) {
   final bool needNewCustomer = existing == null && store.customers.isEmpty;
   final nameCtrl = TextEditingController();
   final phoneCtrl = TextEditingController();
@@ -66,7 +66,10 @@ Future<void> showOrderForm(BuildContext context, AppStore store,
       existing != null &&
           store.recipes.where((r) => r.id == existing.recipeId).length == 1
       ? existing.recipeId
-      : (store.recipes.isNotEmpty ? store.recipes.first.id : 'plain');
+      : (initialRecipeId != null &&
+              store.recipes.any((r) => r.id == initialRecipeId)
+          ? initialRecipeId
+          : (store.recipes.isNotEmpty ? store.recipes.first.id : 'plain'));
   String packageId =
       existing != null &&
           store.packages.where((p) => p.id == existing.packageId).length == 1

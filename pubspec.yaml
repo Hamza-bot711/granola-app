@@ -87,6 +87,11 @@ flutter:
     - assets/logo-habba-only.png
     - assets/logo-habba-icon.png
     - assets/hero-packs.jpg
+    - assets/hero-bowl.jpg
+    - assets/flavor-plain.jpg
+    - assets/flavor-raisin.jpg
+    - assets/flavor-chocolate.jpg
+    - assets/flavor-fruits.jpg
     - assets/lottie/success.json
 
   fonts:
